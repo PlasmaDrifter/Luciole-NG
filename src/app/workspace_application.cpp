@@ -33,6 +33,7 @@
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/tooltip_presenter.h"
 #include "ui/palette.h"
+#include "ui/palette_file.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
 #include "wayland/popup_surface.h"
@@ -82,7 +83,8 @@ WorkspaceApplication::WorkspaceApplication(
     luciole::WaylandTextClipboard& clipboard, luciole::BrowserSettings settings
 )
     : m_connection(connection), m_renderer(renderer), m_input(input), m_clipboard(clipboard),
-      m_defaults(std::move(settings)), m_palette(m_defaults.colorScheme),
+      m_defaults(std::move(settings)),
+      m_palette(m_defaults.colorScheme, m_defaults.themePreset, m_defaults.highlightOpacity, m_defaults.hoverOpacity),
       m_preferences(luciole::ConfigPaths::fromEnvironment()), m_pins(luciole::StateStore::pathFromEnvironment()),
       m_folderViews(luciole::FolderViewStore::pathFromEnvironment(), m_defaults.rememberFolderViews) {
   m_preferences.setChangedCallback([this](const std::string& error) {
@@ -98,7 +100,9 @@ WorkspaceApplication::WorkspaceApplication(
       Style::setCornerRadiusScale(static_cast<float>(m_defaults.cornerRadiusScale));
       Style::setCloseButtonsEnabled(m_defaults.showCloseButtons);
       MotionService::instance().setEnabled(!m_defaults.reduceAnimations);
-      m_palette.setScheme(m_defaults.colorScheme);
+      m_palette.setTheme(
+          m_defaults.colorScheme, m_defaults.themePreset, m_defaults.highlightOpacity, m_defaults.hoverOpacity
+      );
       m_folderViews.setEnabled(m_defaults.rememberFolderViews);
     }
     for (auto& [id, page] : m_pages) {
@@ -1887,11 +1891,13 @@ void WorkspaceApplication::tabMenu(Host& host, luciole::TabId tab, float x, floa
   );
 }
 
-Button::ButtonPalette WorkspaceApplication::closeTabPalette(ColorRole foreground) {
+Button::ButtonPalette WorkspaceApplication::closeTabPalette(ColorRole foreground, double hoverOpacity) {
   // Palette roles only: the selected tab sits on Primary, others on the strip's SurfaceContainerLow chrome.
   const bool selected = foreground == ColorRole::OnPrimary;
-  const auto background =
-      colorSpecFromRole(selected ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHighest);
+  const float ho = std::clamp(static_cast<float>(hoverOpacity), 0.0F, 1.0F);
+  const auto background = scaleAlpha(
+      colorSpecFromRole(selected ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHighest), ho
+  );
   const auto label = colorSpecFromRole(selected ? ColorRole::OnPrimaryContainer : ColorRole::OnSurface);
   auto palette = Button::defaultPalette(ButtonVariant::Ghost);
   palette.normal.label = colorSpecFromRole(foreground);
@@ -1918,7 +1924,9 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
       && stripVisible == host.stripVisible
       && tabsHidden == host.tabsHidden
       && m_defaults.centerTabs == host.centerTabs
-      && m_defaults.alignTabsToLocation == host.alignTabsToLocation) {
+      && m_defaults.alignTabsToLocation == host.alignTabsToLocation
+      && m_defaults.highlightOpacity == host.highlightOpacity
+      && m_defaults.hoverOpacity == host.hoverOpacity) {
     return;
   }
   host.decorated = decorated;
@@ -1926,6 +1934,8 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
   host.tabsHidden = tabsHidden;
   host.centerTabs = m_defaults.centerTabs;
   host.alignTabsToLocation = m_defaults.alignTabsToLocation;
+  host.highlightOpacity = m_defaults.highlightOpacity;
+  host.hoverOpacity = m_defaults.hoverOpacity;
   const float scrollOffset = host.tabScroll ? host.tabScroll->scrollOffset() : 0.0F;
   // Only a press held on the strip is lost with it; presses held in the panes survive the rebuild.
   if (host.dispatcher.pointerCaptured() && !host.pointerPage) {
@@ -1956,10 +1966,11 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
       !host.alignTabsToLocation && host.centerTabs ? FlexJustify::Center : FlexJustify::Start
   );
   const auto windowId = host.id;
-  auto tabPalette = Button::defaultPalette(ButtonVariant::Ghost);
-  tabPalette.hover.bg = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
-  tabPalette.hover.label = colorSpecFromRole(ColorRole::OnSurface);
+  auto tabPalette = luciole::ghostHighlightPalette(
+      host.highlightOpacity, host.hoverOpacity, ColorRole::SurfaceContainerHigh
+  );
   tabPalette.pressed.bg = colorSpecFromRole(ColorRole::SurfaceContainerHighest);
+  tabPalette.pressed.border = clearColorSpec();
   tabPalette.pressed.label = colorSpecFromRole(ColorRole::OnSurface);
   for (const auto& [id, label] : host.labels) {
     Button* button = nullptr;
@@ -1988,7 +1999,8 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
     );
     host.buttons.emplace_back(id, button);
     Button* close = nullptr;
-    const auto foreground = id == window.selected ? ColorRole::OnPrimary : ColorRole::OnSurface;
+    const auto foreground =
+        id == window.selected && host.highlightOpacity >= 0.55 ? ColorRole::OnPrimary : ColorRole::OnSurface;
     tab->addChild(
         ui::button(
             {.out = &close,
@@ -1996,7 +2008,7 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
              .glyphSize = Style::baseGlyphSize,
              .controlHeight = kTabCloseSize,
              .variant = ButtonVariant::Ghost,
-             .customPalette = closeTabPalette(foreground),
+             .customPalette = closeTabPalette(foreground, host.hoverOpacity),
              .tooltip = i18n::tr("app.tab.close-tooltip"),
              .followsCloseButtons = true,
              .minWidth = kTabCloseSize,
@@ -2034,6 +2046,7 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
            .controlHeight = Style::controlHeightSm,
            .selected = window.secondary.has_value(),
            .variant = ButtonVariant::Ghost,
+           .customPalette = luciole::ghostHighlightPalette(host.highlightOpacity, host.hoverOpacity),
            .tooltip = luciole::shortcutTooltip(i18n::tr("app.toolbar.split-view"), luciole::KeybindCommand::SplitView),
            .onClick = [this, windowId] {
              defer(windowId, m_model.windows().at(windowId).active, WorkspaceCommand::Split);
@@ -2326,9 +2339,9 @@ void WorkspaceApplication::prepare(Host& host, bool layout) {
         tab == window.selected || (dragging && button->containsScenePoint(host.pointerX, host.pointerY));
     button->setSelected(selected);
     auto& [close, role] = host.closeButtons.at(tab);
-    const auto foreground = selected ? ColorRole::OnPrimary : ColorRole::OnSurface;
+    const auto foreground = selected && host.highlightOpacity >= 0.55 ? ColorRole::OnPrimary : ColorRole::OnSurface;
     if (foreground != role) {
-      close->setCustomPalette(closeTabPalette(foreground));
+      close->setCustomPalette(closeTabPalette(foreground, host.hoverOpacity));
       role = foreground;
     }
     if (tab == window.selected && (host.revealedTab != tab || host.revealedTabWidth != host.surface.width())) {

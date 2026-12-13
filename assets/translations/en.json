@@ -83,6 +83,7 @@
       "copy-location": "Copy Location",
       "copy-other-pane": "Copy to Other Pane",
       "empty-trash": "Empty Trash…",
+      "hidden-button": "Show Hidden Button",
       "hide-network": "Hide Network",
       "hide-recent": "Hide Recent",
       "hide-trash": "Hide Trash",
@@ -2051,9 +2052,21 @@
       "invalid-utf8": "Headings must be valid UTF-8 text.",
       "too-long": "Headings can contain at most 256 UTF-8 bytes."
     },
+    "hidden-button": {
+      "hint": "Toggle hidden files from the toolbar",
+      "label": "Show Hidden Button"
+    },
     "hidden-last": {
       "hint": "Hidden items after visible ones",
       "label": "Hidden Last"
+    },
+    "highlight-opacity": {
+      "hint": "Opacity of selection highlights on folders, sidebar, and tabs",
+      "label": "Highlight Opacity"
+    },
+    "hover-opacity": {
+      "hint": "Opacity of hover highlights across items and buttons",
+      "label": "Hover Opacity"
     },
     "icon-picker": {
       "all-icons": "All Icons",
@@ -2284,6 +2297,17 @@
     "terminal-command": {
       "hint": "For example: foot or kitty. Leave empty to use $TERMINAL, then automatic discovery.",
       "label": "Terminal Command"
+    },
+    "theme-preset": {
+      "catppuccin": "Catppuccin",
+      "dracula": "Dracula",
+      "gruvbox": "Gruvbox",
+      "hint": "Built-in color palette; Noctalia follows colors.toml",
+      "label": "Theme",
+      "noctalia": "Noctalia (Default)",
+      "nord": "Nord",
+      "rose-pine": "Rose Pine",
+      "tokyo-night": "Tokyo Night"
     },
     "thumbnail-size-limit": {
       "hint": "Larger files get no thumbnail; video and audio are not limited",

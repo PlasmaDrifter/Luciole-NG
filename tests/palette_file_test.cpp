@@ -38,12 +38,36 @@ namespace {
     TEST_CHECK(!parsePalette("[dark]\nsurface = \"#000000\"\n", "test", ColorScheme::Auto));
     TEST_CHECK(!parsePalette("[light]\nsurface = \"blue\"\n", "test", ColorScheme::Light));
   }
+
+  void testPresetsAndHighlightOpacity() {
+    using luciole::ThemePreset;
+    for (const auto preset :
+         {ThemePreset::Noctalia, ThemePreset::Catppuccin, ThemePreset::Nord, ThemePreset::Dracula,
+          ThemePreset::TokyoNight, ThemePreset::Gruvbox, ThemePreset::RosePine}) {
+      const auto dark = luciole::presetPalette(preset, ColorScheme::Dark);
+      const auto light = luciole::presetPalette(preset, ColorScheme::Light);
+      TEST_CHECK(dark != light);
+      TEST_CHECK(dark.surface != dark.onSurface && light.surface != light.onSurface);
+    }
+    auto faded = luciole::presetPalette(ThemePreset::Catppuccin, ColorScheme::Light);
+    const auto base = faded;
+    luciole::applyHighlightOpacities(faded, 0.25, 0.4);
+    TEST_CHECK(faded.primaryContainer.a < 0.26F && faded.primaryContainer.a > 0.24F);
+    TEST_CHECK(faded.secondaryContainer.a < 0.26F && faded.secondaryContainer.a > 0.24F);
+    TEST_CHECK(faded.hover.a < 0.41F && faded.hover.a > 0.39F);
+    TEST_CHECK(faded.primary == base.primary);
+    auto clear = base;
+    luciole::applyHighlightOpacities(clear, 0.0, 0.0);
+    TEST_CHECK(clear.primaryContainer.a == 0.0F && clear.hover.a == 0.0F);
+    TEST_CHECK(clear.onPrimaryContainer == base.onSurface && clear.onHover == base.onSurface);
+  }
 } // namespace
 
 int main() {
   testSchemeTables();
   testColorsOnlyFile();
   testErrors();
+  testPresetsAndHighlightOpacity();
   std::println("palette file checks passed");
   return 0;
 }

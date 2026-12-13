@@ -557,6 +557,7 @@ private:
   std::optional<std::pair<luciole::JobId, bool>> m_pendingOperation;
   ChooserHooks m_chooser;
 
+  void syncShowHiddenButton();
   Flex* m_titlebar = nullptr;
   WindowMoveGesture m_titlebarMove;
   Flex* m_paneContentFrame = nullptr;
@@ -569,6 +570,7 @@ private:
   Button* m_newFolderButton = nullptr;
   Button* m_sortButton = nullptr;
   Button* m_emptyTrashButton = nullptr;
+  Button* m_showHiddenButton = nullptr;
   Button* m_closePaneButton = nullptr;
   bool m_browserDirty = true;
   std::unique_ptr<PopupSurface> m_popupSurface;

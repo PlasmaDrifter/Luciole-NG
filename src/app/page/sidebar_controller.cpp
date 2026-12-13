@@ -119,6 +119,11 @@ void SidebarController::applySettings(
       m_places->setShowTrash(m_showTrash);
     }
   }
+  if (force || before.highlightOpacity != settings.highlightOpacity || before.hoverOpacity != settings.hoverOpacity) {
+    if (m_places) {
+      m_places->setHighlightOpacities(settings.highlightOpacity, settings.hoverOpacity);
+    }
+  }
   if (force || before.sidebarWidth != settings.sidebarWidth) {
     m_sidebarWidth = settings.sidebarWidth;
   }

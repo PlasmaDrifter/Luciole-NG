@@ -82,6 +82,8 @@ class WorkspaceApplication {
     bool tabsHidden = false;
     bool centerTabs = false;
     bool alignTabsToLocation = true;
+    double highlightOpacity = 1.0;
+    double hoverOpacity = 1.0;
     float lastTabLead = 0.0F;
     float pointerX = 0, pointerY = 0;
     float resizeStart = 0.5F;
@@ -175,7 +177,7 @@ private:
   // Shows the dragged tab's copy under the pointer and, while it would reorder, the marker where it lands.
   void layoutTabDrag(Host& host, Renderer& renderer) const;
   void tabMenu(Host& host, luciole::TabId tab, float x, float y);
-  static Button::ButtonPalette closeTabPalette(ColorRole foreground);
+  static Button::ButtonPalette closeTabPalette(ColorRole foreground, double hoverOpacity);
   void rebuildStrip(Host& host, const luciole::TabWindow& window);
   // With browser.show_folder_in_title, names the window after its active pane's tab label; otherwise "Luciole".
   // FileChooser windows keep the title their request asked for.

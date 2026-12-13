@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Luciole
+Name=Luciole-NG
 GenericName=File Manager
 Comment=Browse and manage files
-Exec=luciole %F
+Exec=sh -c "PATH=\\"\\$HOME/.local/bin:\\$PATH\\" exec luciole \\"\\$@\\"" sh %F
 Icon=dev.noctalia.luciole
 Terminal=false
 Categories=System;FileTools;FileManager;

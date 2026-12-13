@@ -18,6 +18,7 @@ namespace luciole {
         const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool showTrash,
         bool trashFull
     );
+    void setHighlightOpacities(double highlightOpacity, double hoverOpacity);
     void sync(std::optional<Location> current, bool showHidden);
     void prepare();
     void releaseLocation(const Location& root) { m_tree.releaseLocation(root); }
@@ -61,6 +62,7 @@ namespace luciole {
     std::map<EntryId, std::string> m_iconColors;
     EntryId m_nextRoot = 1;
     std::size_t m_pinCount = 0;
+    double m_highlightOpacity = 1.0, m_hoverOpacity = 1.0;
     bool m_dirty = true, m_reveal = false;
   };
 } // namespace luciole

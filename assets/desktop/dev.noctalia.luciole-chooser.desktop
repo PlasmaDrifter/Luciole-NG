@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Luciole File Chooser
-Exec=luciole --file-chooser-service
+Name=Luciole-NG File Chooser
+Exec=sh -c "PATH=\\"\\$HOME/.local/bin:\\$PATH\\" exec luciole --file-chooser-service"
 Icon=dev.noctalia.luciole
 Terminal=false
 NoDisplay=true

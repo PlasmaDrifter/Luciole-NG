@@ -48,13 +48,17 @@ namespace luciole {
     bool showNewFolderButton = true; // File pickers show it regardless.
     bool showSortButton = true;
     bool showViewSwitch = true;
+    bool showHiddenButton = true;
     OperationsButton operationsButton = OperationsButton::Always;
     ToolbarOrder toolbarOrder = kDefaultToolbarOrder;
     bool reduceAnimations = false;
     bool useSSD = false;
     bool showFolderInTitle = true; // Browser windows title themselves after the shown folder.
     ColorScheme colorScheme = ColorScheme::Auto;
+    ThemePreset themePreset = ThemePreset::Noctalia;
     double backgroundOpacity = 1.0; // 0 (clear) to 1 (opaque) for the window background.
+    double highlightOpacity = 1.0;  // 0 to 1 for selection highlights on folders, sidebar, and tabs.
+    double hoverOpacity = 1.0;      // 0 to 1 for hover highlights.
     double cornerRadiusScale = 1.0; // 0 (square) to 2; 1 is the default rounding.
     BrowsePresentation presentation;
     int gridIconSize = kDefaultGridIconSize;
@@ -135,13 +139,17 @@ namespace luciole {
     ShowNewFolderButton,
     ShowSortButton,
     ShowViewSwitch,
+    ShowHiddenButton,
     OperationsButton,
     ToolbarOrder,
     ReduceAnimations,
     UseSSD,
     ShowFolderInTitle,
     ColorScheme,
+    ThemePreset,
     BackgroundOpacity,
+    HighlightOpacity,
+    HoverOpacity,
     CornerRadiusScale,
     SortBy,
     SortDescending,
@@ -265,13 +273,17 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowNewFolderButton{Id::ShowNewFolderButton};
     static constexpr PreferenceKey<bool> ShowSortButton{Id::ShowSortButton};
     static constexpr PreferenceKey<bool> ShowViewSwitch{Id::ShowViewSwitch};
+    static constexpr PreferenceKey<bool> ShowHiddenButton{Id::ShowHiddenButton};
     static constexpr PreferenceKey<luciole::OperationsButton> OperationsButton{Id::OperationsButton};
     static constexpr PreferenceKey<luciole::ToolbarOrder> ToolbarOrder{Id::ToolbarOrder};
     static constexpr PreferenceKey<bool> ReduceAnimations{Id::ReduceAnimations};
     static constexpr PreferenceKey<bool> UseSSD{Id::UseSSD};
     static constexpr PreferenceKey<bool> ShowFolderInTitle{Id::ShowFolderInTitle};
     static constexpr PreferenceKey<luciole::ColorScheme> ColorScheme{Id::ColorScheme};
+    static constexpr PreferenceKey<luciole::ThemePreset> ThemePreset{Id::ThemePreset};
     static constexpr PreferenceKey<double> BackgroundOpacity{Id::BackgroundOpacity};
+    static constexpr PreferenceKey<double> HighlightOpacity{Id::HighlightOpacity};
+    static constexpr PreferenceKey<double> HoverOpacity{Id::HoverOpacity};
     static constexpr PreferenceKey<double> CornerRadiusScale{Id::CornerRadiusScale};
     static constexpr PreferenceKey<luciole::SortField> SortBy{Id::SortBy};
     static constexpr PreferenceKey<bool> SortDescending{Id::SortDescending};
@@ -371,7 +383,7 @@ namespace luciole {
     std::variant<
         std::monostate, bool, int, double, SortField, Grouping, ViewMode, ViewDensity, FilenameTruncation, DateFormat,
         TimeFormat, DetailsColumnOrder, ToolbarOrder, ActivationMode, TypingMode, DropAction, ThumbnailPolicy,
-        ChooserStartFolder, ColorScheme, OperationsButton, std::string, KeybindConfig>
+        ChooserStartFolder, ColorScheme, ThemePreset, OperationsButton, std::string, KeybindConfig>
         m_value;
   };
 

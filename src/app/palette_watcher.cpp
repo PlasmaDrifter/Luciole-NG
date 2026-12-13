@@ -10,7 +10,11 @@ namespace {
   constexpr auto kLog = Logger("palette");
 }
 
-luciole::PaletteWatcher::PaletteWatcher(ColorScheme scheme) : m_path(palettePath()), m_scheme(scheme) {
+luciole::PaletteWatcher::PaletteWatcher(
+    ColorScheme scheme, ThemePreset preset, double highlightOpacity, double hoverOpacity
+)
+    : m_path(palettePath()), m_scheme(scheme), m_preset(preset), m_highlightOpacity(highlightOpacity),
+      m_hoverOpacity(hoverOpacity) {
   watch();
   reload();
 }
@@ -23,20 +27,39 @@ luciole::PaletteWatcher::~PaletteWatcher() {
 }
 
 void luciole::PaletteWatcher::setScheme(ColorScheme scheme) {
-  if (scheme == m_scheme) {
+  setTheme(scheme, m_preset, m_highlightOpacity, m_hoverOpacity);
+}
+
+void luciole::PaletteWatcher::setTheme(
+    ColorScheme scheme, ThemePreset preset, double highlightOpacity, double hoverOpacity
+) {
+  if (scheme == m_scheme
+      && preset == m_preset
+      && highlightOpacity == m_highlightOpacity
+      && hoverOpacity == m_hoverOpacity) {
     return;
   }
   m_scheme = scheme;
+  m_preset = preset;
+  m_highlightOpacity = highlightOpacity;
+  m_hoverOpacity = hoverOpacity;
   reload();
 }
 
 void luciole::PaletteWatcher::reload() {
-  auto palette = loadPalette(m_path, m_scheme);
-  if (!palette) {
-    kLog.warn("{}", palette.error());
-    return;
+  Palette resolved;
+  if (m_preset == ThemePreset::Noctalia) {
+    auto loaded = loadPalette(m_path, m_scheme);
+    if (!loaded) {
+      kLog.warn("{}", loaded.error());
+      return;
+    }
+    resolved = *loaded;
+  } else {
+    resolved = presetPalette(m_preset, m_scheme);
   }
-  setPalette(*palette);
+  applyHighlightOpacities(resolved, m_highlightOpacity, m_hoverOpacity);
+  setPalette(resolved);
 }
 
 void luciole::PaletteWatcher::scheduleReload() {

@@ -27,6 +27,7 @@ namespace luciole {
     // Hidden also when GVfs serves no recent:// files.
     void setShowRecent(bool showRecent);
     void setShowTrash(bool showTrash);
+    void setHighlightOpacities(double highlightOpacity, double hoverOpacity);
     void setChangedCallback(std::function<void()> callback) { m_changed = std::move(callback); }
     void invalidate();
     void releaseLocation(const Location& root);
@@ -114,6 +115,7 @@ namespace luciole {
     DriveMonitor& m_drives;
     SidebarTreeView* m_tree = nullptr;
     bool m_treeEnabled = false, m_showHidden = false, m_showDrives = true, m_showNetwork = true, m_showTrash = true;
+    double m_highlightOpacity = 1.0, m_hoverOpacity = 1.0;
     bool m_pollingActive = false, m_updatesDeferred = false;
     // Off until the owner knows GVfs serves recent://.
     bool m_showRecent = false;

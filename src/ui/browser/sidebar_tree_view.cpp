@@ -10,6 +10,7 @@
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/side_list_metrics.h"
 #include "ui/controls/virtual_grid_view.h"
+#include "ui/palette_file.h"
 
 #include <algorithm>
 
@@ -43,7 +44,8 @@ namespace {
     }
     void bind(
         const luciole::TreeRowInfo& info, const std::string& text, const std::string& glyphName,
-        const std::string& iconColor, bool selected, bool hovered, bool keyboardFocused, float width
+        const std::string& iconColor, bool selected, bool hovered, bool keyboardFocused, float width,
+        double highlightOpacity, double hoverOpacity
     ) {
       const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + 18.0F;
       m_prefix->setMinWidth(prefix);
@@ -52,10 +54,12 @@ namespace {
       m_arrow->setGlyph(info.expanded ? "chevron-down" : Style::rtl() ? "chevron-left" : "chevron-right");
       // Matches the button's label: only a focused current row gets the Secondary fill; focus alone is a ring.
       const auto foreground = keyboardFocused && selected ? ColorRole::OnSecondary
-          : selected                                      ? ColorRole::OnPrimary
+          : selected && highlightOpacity >= 0.55          ? ColorRole::OnPrimary
+          : selected                                      ? ColorRole::OnSurface
           : hovered                                       ? ColorRole::OnHover
                                                           : ColorRole::OnSurfaceVariant;
       m_arrow->setColor(colorSpecFromRole(foreground));
+      setCustomPalette(luciole::ghostHighlightPalette(highlightOpacity, hoverOpacity));
       const bool hasColor = !iconColor.empty() && !luciole::bookmarkIconColorProblem(iconColor);
       m_customGlyphWrap->setVisible(hasColor);
       m_customGlyphWrap->setParticipatesInLayout(hasColor);
@@ -106,7 +110,8 @@ public:
     button.bind(
         m_owner.m_tree.row(id), entry->displayName(), glyph == m_owner.m_glyphs.end() ? "folder" : glyph->second,
         color == m_owner.m_iconColors.end() ? std::string{} : color->second,
-        m_owner.m_current == entry->navigationLocation(), hovered, keyboardFocused, m_owner.width()
+        m_owner.m_current == entry->navigationLocation(), hovered, keyboardFocused, m_owner.width(),
+        m_owner.m_highlightOpacity, m_owner.m_hoverOpacity
     );
   }
   std::string itemTooltip(std::size_t index) const override {
@@ -244,6 +249,15 @@ luciole::SidebarTreeView::~SidebarTreeView() {
   m_grid->setAdapter(nullptr);
   m_model.setChangedCallback({});
   m_tree.setChangedCallback({});
+}
+void luciole::SidebarTreeView::setHighlightOpacities(double highlightOpacity, double hoverOpacity) {
+  if (m_highlightOpacity == highlightOpacity && m_hoverOpacity == hoverOpacity) {
+    return;
+  }
+  m_highlightOpacity = highlightOpacity;
+  m_hoverOpacity = hoverOpacity;
+  m_dirty = true;
+  markLayoutDirty();
 }
 void luciole::SidebarTreeView::setRoots(
     const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool showTrash,

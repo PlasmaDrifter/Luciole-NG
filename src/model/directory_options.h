@@ -58,6 +58,8 @@ namespace luciole {
   enum class ChooserStartFolder : std::uint8_t { Home, Last };
   // Which colors.toml table the palette comes from; Auto follows Noctalia's current mode.
   enum class ColorScheme : std::uint8_t { Auto, Dark, Light };
+  // Built-in palette presets; Noctalia follows colors.toml or Noctalia's default dark/light palette.
+  enum class ThemePreset : std::uint8_t { Noctalia, Catppuccin, Nord, Dracula, TokyoNight, Gruvbox, RosePine };
   // When the toolbar shows the File Operations button; Busy keeps it while a job runs or a failed one is listed.
   enum class OperationsButton : std::uint8_t { Always, Busy, Never };
   // Complete column allocations, including the gap after their contents. Zero

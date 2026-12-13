@@ -12,6 +12,7 @@
 #include "ui/controls/box.h"
 #include "ui/controls/list_drag.h"
 #include "ui/controls/side_list_metrics.h"
+#include "ui/palette_file.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,18 +26,23 @@ namespace {
   constexpr float kUsageBarGap = 2.0F;
 
   // Colors a drive row's usage bar for its selection, and shows the bar only for a known usage.
-  void applyDriveState(ProgressBar& bar, const std::optional<luciole::DriveUsage>& usage, bool selected) {
+  void applyDriveState(
+      ProgressBar& bar, const std::optional<luciole::DriveUsage>& usage, bool selected, double highlightOpacity
+  ) {
     bar.setVisible(usage.has_value());
     if (!usage) {
       return;
     }
     const auto fraction = static_cast<float>(static_cast<double>(usage->used) / static_cast<double>(usage->size));
     bar.setProgress(fraction);
+    const bool strongFill = selected && highlightOpacity >= 0.55;
     const auto fill = fraction >= kUsageWarningFraction ? ColorRole::Error
-        : selected                                      ? ColorRole::OnPrimary
+        : strongFill                                    ? ColorRole::OnPrimary
                                                         : ColorRole::Primary;
     bar.setFillColor(colorSpecFromRole(fill));
-    bar.setTrackColor(colorSpecFromRole(selected ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHighest));
+    bar.setTrackColor(
+        colorSpecFromRole(strongFill ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHighest)
+    );
   }
   // Hover text for a drive row: where it is mounted and how full it is. Usage
   // arrives after the rows are built, so this is recomputed whenever the usage
@@ -194,7 +200,7 @@ void luciole::PlacesSidebar::updateDriveUsage() {
   }
   for (const auto& row : m_driveRows) {
     if (const auto* drive = m_drives.find(row.key); drive != nullptr && drive->root == row.root) {
-      applyDriveState(*row.usage, drive->usage, row.selected);
+      applyDriveState(*row.usage, drive->usage, row.selected, m_highlightOpacity);
       row.button->setTooltip(driveTooltip(*drive));
     }
   }
@@ -284,7 +290,7 @@ void luciole::PlacesSidebar::sync(std::optional<Location> current) {
     row.button->setSelected(selected);
     row.selected = selected;
     if (const auto* drive = m_drives.find(row.key); drive != nullptr && drive->root == row.root) {
-      applyDriveState(*row.usage, drive->usage, selected);
+      applyDriveState(*row.usage, drive->usage, selected, m_highlightOpacity);
     }
     highlighted = highlighted || selected;
   }
@@ -296,12 +302,15 @@ void luciole::PlacesSidebar::setTrashFull(bool full) {
   }
 }
 void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
+  auto palette = luciole::ghostHighlightPalette(m_highlightOpacity, m_hoverOpacity);
+  palette.pressed = palette.selected.value_or(palette.hover);
   auto button = ui::button(
       {.glyph = luciole::driveGlyph(drive),
        .glyphSize = luciole::kSideListGlyphSize,
        .controlHeight = luciole::kSideListRowHeight,
        .contentAlign = ButtonContentAlign::Start,
        .variant = ButtonVariant::Ghost,
+       .customPalette = palette,
        .paddingH = luciole::kSideListRowPaddingH,
        .gap = luciole::kSideListRowGap}
   );
@@ -392,7 +401,7 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
       ui::progressBar({.track = colorSpecFromRole(ColorRole::SurfaceContainerHighest), .height = kUsageBarHeight})
   ));
   usage->setParticipatesInLayout(false);
-  applyDriveState(*usage, drive.usage, false);
+  applyDriveState(*usage, drive.usage, false, m_highlightOpacity);
   m_driveRows.push_back(
       {.key = drive.key,
        .root = drive.root,
@@ -524,7 +533,7 @@ void luciole::PlacesSidebar::addRow(
     const Bookmark& bookmark, const std::string& glyph, std::optional<std::size_t> index
 ) {
   const bool hasColor = !bookmark.iconColor.empty() && !bookmarkIconColorProblem(bookmark.iconColor);
-  auto palette = Button::defaultPalette(ButtonVariant::Ghost);
+  auto palette = luciole::ghostHighlightPalette(m_highlightOpacity, m_hoverOpacity);
   palette.pressed = palette.selected.value_or(palette.hover);
   auto button = ui::button(
       {.text = bookmark.label,
@@ -669,6 +678,17 @@ void luciole::PlacesSidebar::setShowTrash(bool showTrash) {
     invalidate();
   }
 }
+void luciole::PlacesSidebar::setHighlightOpacities(double highlightOpacity, double hoverOpacity) {
+  const bool changed = m_highlightOpacity != highlightOpacity || m_hoverOpacity != hoverOpacity;
+  m_highlightOpacity = highlightOpacity;
+  m_hoverOpacity = hoverOpacity;
+  if (m_tree) {
+    m_tree->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
+  }
+  if (changed) {
+    invalidate();
+  }
+}
 void luciole::PlacesSidebar::rebuild() {
   if (m_treeEnabled) {
     m_scroll->setVisible(false);
@@ -707,6 +727,7 @@ void luciole::PlacesSidebar::rebuild() {
       };
       tree->setPollingActive(m_pollingActive);
       tree->setUpdatesDeferred(m_updatesDeferred);
+      tree->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
       addChild(std::move(tree));
     }
     // Explicit expansion can activate an idle system automount through DirectorySession.

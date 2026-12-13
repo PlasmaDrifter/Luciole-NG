@@ -71,6 +71,15 @@ namespace {
        {luciole::ColorScheme::Dark, "dark"},
        {luciole::ColorScheme::Light, "light"}}
   );
+  constexpr auto kThemePresets = std::to_array<Named<luciole::ThemePreset>>(
+      {{luciole::ThemePreset::Noctalia, "noctalia"},
+       {luciole::ThemePreset::Catppuccin, "catppuccin"},
+       {luciole::ThemePreset::Nord, "nord"},
+       {luciole::ThemePreset::Dracula, "dracula"},
+       {luciole::ThemePreset::TokyoNight, "tokyo_night"},
+       {luciole::ThemePreset::Gruvbox, "gruvbox"},
+       {luciole::ThemePreset::RosePine, "rose_pine"}}
+  );
   constexpr auto kOperationsButtons = std::to_array<Named<luciole::OperationsButton>>(
       {{luciole::OperationsButton::Always, "always"},
        {luciole::OperationsButton::Busy, "busy"},
@@ -400,6 +409,7 @@ namespace {
       describe(P::ShowNewFolderButton, "show_new_folder_button", [](S& s) -> auto& { return s.showNewFolderButton; }),
       describe(P::ShowSortButton, "show_sort_button", [](S& s) -> auto& { return s.showSortButton; }),
       describe(P::ShowViewSwitch, "show_view_switch", [](S& s) -> auto& { return s.showViewSwitch; }),
+      describe(P::ShowHiddenButton, "show_hidden_button", [](S& s) -> auto& { return s.showHiddenButton; }),
       describe(
           P::OperationsButton, "operations_button", [](S& s) -> auto& { return s.operationsButton; },
           {kOperationsButtons}
@@ -409,8 +419,17 @@ namespace {
       describe(P::UseSSD, "use_ssd", [](S& s) -> auto& { return s.useSSD; }),
       describe(P::ShowFolderInTitle, "show_folder_in_title", [](S& s) -> auto& { return s.showFolderInTitle; }),
       describe(P::ColorScheme, "color_scheme", [](S& s) -> auto& { return s.colorScheme; }, {kColorSchemes}),
+      describe(P::ThemePreset, "theme_preset", [](S& s) -> auto& { return s.themePreset; }, {kThemePresets}),
       describe(
           P::BackgroundOpacity, "background_opacity", [](S& s) -> auto& { return s.backgroundOpacity; },
+          {0.0, 1.0, "expected a number from 0 to 1"}
+      ),
+      describe(
+          P::HighlightOpacity, "highlight_opacity", [](S& s) -> auto& { return s.highlightOpacity; },
+          {0.0, 1.0, "expected a number from 0 to 1"}
+      ),
+      describe(
+          P::HoverOpacity, "hover_opacity", [](S& s) -> auto& { return s.hoverOpacity; },
           {0.0, 1.0, "expected a number from 0 to 1"}
       ),
       describe(
@@ -838,6 +857,7 @@ template luciole::ToolbarOrder& luciole::preferenceValue(BrowserSettings&, Prefe
 template luciole::ThumbnailPolicy& luciole::preferenceValue(BrowserSettings&, PreferenceKey<ThumbnailPolicy>);
 template luciole::ChooserStartFolder& luciole::preferenceValue(BrowserSettings&, PreferenceKey<ChooserStartFolder>);
 template luciole::ColorScheme& luciole::preferenceValue(BrowserSettings&, PreferenceKey<ColorScheme>);
+template luciole::ThemePreset& luciole::preferenceValue(BrowserSettings&, PreferenceKey<ThemePreset>);
 template luciole::OperationsButton& luciole::preferenceValue(BrowserSettings&, PreferenceKey<OperationsButton>);
 template const bool& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<bool>);
 template const int& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<int>);
@@ -861,6 +881,7 @@ luciole::preferenceValue(const BrowserSettings&, PreferenceKey<ThumbnailPolicy>)
 template const luciole::ChooserStartFolder&
 luciole::preferenceValue(const BrowserSettings&, PreferenceKey<ChooserStartFolder>);
 template const luciole::ColorScheme& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<ColorScheme>);
+template const luciole::ThemePreset& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<ThemePreset>);
 template const luciole::OperationsButton&
 luciole::preferenceValue(const BrowserSettings&, PreferenceKey<OperationsButton>);
 

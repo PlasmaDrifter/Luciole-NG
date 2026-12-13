@@ -297,6 +297,17 @@ void SettingsDialog::addAppearancePage(bool compositorSupportsSSD) {
   section(i18n::tr("settings.section.appearance"), "paint");
   card(i18n::tr("settings.card.theme"));
   addChoice(
+      P::ThemePreset, i18n::tr("settings.theme-preset.label"),
+      {{i18n::tr("settings.theme-preset.noctalia"), luciole::ThemePreset::Noctalia},
+       {i18n::tr("settings.theme-preset.catppuccin"), luciole::ThemePreset::Catppuccin},
+       {i18n::tr("settings.theme-preset.nord"), luciole::ThemePreset::Nord},
+       {i18n::tr("settings.theme-preset.dracula"), luciole::ThemePreset::Dracula},
+       {i18n::tr("settings.theme-preset.tokyo-night"), luciole::ThemePreset::TokyoNight},
+       {i18n::tr("settings.theme-preset.gruvbox"), luciole::ThemePreset::Gruvbox},
+       {i18n::tr("settings.theme-preset.rose-pine"), luciole::ThemePreset::RosePine}},
+      i18n::tr("settings.theme-preset.hint")
+  );
+  addChoice(
       P::ColorScheme, i18n::tr("settings.color-scheme.label"),
       {{i18n::tr("settings.option.automatic"), luciole::ColorScheme::Auto},
        {i18n::tr("settings.color-scheme.dark"), luciole::ColorScheme::Dark},
@@ -304,6 +315,13 @@ void SettingsDialog::addAppearancePage(bool compositorSupportsSSD) {
       i18n::tr("settings.color-scheme.hint")
   );
   addFraction(P::BackgroundOpacity, i18n::tr("settings.opacity.label"), 1.0, 0.01, i18n::tr("settings.opacity.hint"));
+  addFraction(
+      P::HighlightOpacity, i18n::tr("settings.highlight-opacity.label"), 1.0, 0.01,
+      i18n::tr("settings.highlight-opacity.hint")
+  );
+  addFraction(
+      P::HoverOpacity, i18n::tr("settings.hover-opacity.label"), 1.0, 0.01, i18n::tr("settings.hover-opacity.hint")
+  );
   addFraction(
       P::CornerRadiusScale, i18n::tr("settings.corner-radius.label"), 2.0, 0.05,
       i18n::tr("settings.corner-radius.hint"),
@@ -715,6 +733,7 @@ void SettingsDialog::addToolbar() {
   );
   addBool(P::ShowSortButton, i18n::tr("settings.sort-button.label"), i18n::tr("settings.sort-button.hint"));
   addBool(P::ShowViewSwitch, i18n::tr("settings.view-switch.label"), i18n::tr("settings.view-switch.hint"));
+  addBool(P::ShowHiddenButton, i18n::tr("settings.hidden-button.label"), i18n::tr("settings.hidden-button.hint"));
   addChoice(
       P::OperationsButton, i18n::tr("settings.operations-button.label"),
       {{i18n::tr("settings.option.always"), luciole::OperationsButton::Always},

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "model/directory_options.h"
+#include "ui/controls/button.h"
 #include "ui/palette.h"
 
 #include <expected>
@@ -11,6 +12,14 @@
 namespace luciole {
   // Noctalia's built-in palette: light for ColorScheme::Light, dark otherwise.
   Palette defaultPalette(ColorScheme scheme);
+  // Built-in preset palette: light variant for ColorScheme::Light, dark variant otherwise.
+  Palette presetPalette(ThemePreset preset, ColorScheme scheme);
+  // Scales selection/highlight container and hover fills while preserving foreground text legibility.
+  void applyHighlightOpacities(Palette& target, double highlightOpacity, double hoverOpacity);
+  // Ghost button palette whose selected/hover fills respect highlightOpacity and hoverOpacity.
+  Button::ButtonPalette ghostHighlightPalette(
+      double highlightOpacity, double hoverOpacity, ColorRole hoverRole = ColorRole::Hover
+  );
   // $XDG_CONFIG_HOME/luciole/colors.toml
   std::filesystem::path palettePath();
   // Reads `[colors]` (Auto), `[dark]` or `[light]` with Noctalia template token keys and "#rrggbb"/"#rrggbbaa"

@@ -1086,13 +1086,14 @@ namespace {
         && defaults.showNewFolderButton
         && defaults.showSortButton
         && defaults.showViewSwitch
+        && defaults.showHiddenButton
         && defaults.operationsButton == OperationsButton::Always
     );
     fixture.write(
         "config.toml",
         "[browser]\nshow_sidebar_button = false\nshow_parent_button = false\nshow_search_field = false\n"
         "show_new_folder_button = false\nshow_sort_button = false\nshow_view_switch = false\n"
-        "operations_button = \"busy\"\n"
+        "show_hidden_button = false\noperations_button = \"busy\"\n"
     );
     TEST_CHECK(config.reload());
     const auto& hidden = config.settings().browser;
@@ -1103,6 +1104,7 @@ namespace {
         && !hidden.showNewFolderButton
         && !hidden.showSortButton
         && !hidden.showViewSwitch
+        && !hidden.showHiddenButton
         && hidden.operationsButton == OperationsButton::Busy
     );
     TEST_CHECK(
@@ -1150,11 +1152,13 @@ namespace {
         && order[2] == ToolbarItem::Back
         && order[3] == ToolbarItem::Sidebar
         && order[4] == ToolbarItem::Forward
-        && order[11] == ToolbarItem::Location
+        && order[10] == ToolbarItem::Operations
+        && order[11] == ToolbarItem::ShowHidden
+        && order[12] == ToolbarItem::Location
         && luciole::validToolbarOrder(order)
     );
     auto swapped = luciole::kDefaultToolbarOrder;
-    std::swap(swapped[0], swapped[11]);
+    std::swap(swapped[0], swapped[12]);
     TEST_CHECK(
         config.saveOverrides(std::array{luciole::OverrideEdit{Preference::ToolbarOrder, swapped}}) == State::Durable
     );
@@ -1609,14 +1613,36 @@ namespace {
     TEST_CHECK(loaded->browser.thumbnails.folderThumbnails);
     TEST_CHECK(loaded->browser.alignTabsToLocation);
     TEST_CHECK(loaded->browser.showTrash);
+    TEST_CHECK(loaded->browser.showHiddenButton);
+    TEST_CHECK(loaded->browser.themePreset == luciole::ThemePreset::Noctalia);
+    TEST_CHECK(loaded->browser.highlightOpacity == 1.0);
+    TEST_CHECK(loaded->browser.hoverOpacity == 1.0);
     luciole::ConfigService config(fixture.paths());
     TEST_CHECK(config.reload());
     const std::array edits{
         luciole::OverrideEdit{P::ShowTrash, false},
-        luciole::OverrideEdit{P::AlignTabsToLocation, false}
+        luciole::OverrideEdit{P::AlignTabsToLocation, false},
+        luciole::OverrideEdit{P::ShowHiddenButton, false},
+        luciole::OverrideEdit{P::ThemePreset, luciole::ThemePreset::Catppuccin},
+        luciole::OverrideEdit{P::HighlightOpacity, 0.35},
+        luciole::OverrideEdit{P::HoverOpacity, 0.5}
     };
     TEST_CHECK(config.saveOverrides(edits) == luciole::AtomicWriteState::Durable);
-    TEST_CHECK(config.reload() && !config.settings().browser.showTrash && !config.settings().browser.alignTabsToLocation);
+    TEST_CHECK(
+        config.reload()
+        && !config.settings().browser.showTrash
+        && !config.settings().browser.alignTabsToLocation
+        && !config.settings().browser.showHiddenButton
+        && config.settings().browser.themePreset == luciole::ThemePreset::Catppuccin
+        && config.settings().browser.highlightOpacity == 0.35
+        && config.settings().browser.hoverOpacity == 0.5
+    );
+    for (const auto* line :
+         {"theme_preset = 'unknown'", "highlight_opacity = -0.1", "highlight_opacity = 1.5", "hover_opacity = -0.1",
+          "hover_opacity = 1.2"}) {
+      fixture.write("config.toml", std::string("[browser]\n") + line + "\n");
+      TEST_CHECK(!luciole::validateConfigFile(fixture.paths().base).empty());
+    }
   }
 
   void testOverrideSaving() {

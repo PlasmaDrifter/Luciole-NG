@@ -43,6 +43,7 @@
 #include "render/scene/rect_node.h"
 #include "thumbnails/preview_service.h"
 #include "ui/browser/action_shortcuts.h"
+#include "ui/palette_file.h"
 #include "ui/browser/file_icon.h"
 #include "ui/browser/file_view.h"
 #include "ui/browser/file_view_metrics.h"
@@ -2569,17 +2570,19 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
       m_locationBar.hideUnusedSearch();
     }
     showToolbarButtons();
+    syncShowHiddenButton();
   }
   m_browserDirty = true;
   m_surface->requestLayout();
 }
 
 void BrowserPage::showToolbarButtons() {
-  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 4>{
+  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 5>{
            {{m_up, m_savedSettings.showParentButton},
             {m_newFolderButton, choosing() || m_savedSettings.showNewFolderButton},
             {m_sortButton, m_savedSettings.showSortButton},
-            {m_viewSwitch, m_savedSettings.showViewSwitch}}
+            {m_viewSwitch, m_savedSettings.showViewSwitch},
+            {m_showHiddenButton, m_savedSettings.showHiddenButton}}
        }) {
     node->setVisible(show);
     node->setParticipatesInLayout(show);
@@ -3002,6 +3005,7 @@ void BrowserPage::syncBrowser() {
   m_viewSwitch->setOptionTooltip(0, luciole::shortcutTooltip(i18n::tr("view.mode.grid"), Action::Grid));
   m_viewSwitch->setOptionTooltip(1, luciole::shortcutTooltip(i18n::tr("view.mode.list"), Action::List));
   m_viewSwitch->setOptionTooltip(2, luciole::shortcutTooltip(i18n::tr("view.mode.column"), Action::Miller));
+  syncShowHiddenButton();
   const bool showEmptyTrash = !choosing() && snapshot.location && snapshot.location->isTrash();
   m_emptyTrashButton->setVisible(showEmptyTrash);
   m_emptyTrashButton->setParticipatesInLayout(showEmptyTrash);
@@ -3524,6 +3528,14 @@ std::unique_ptr<Flex> BrowserPage::buildToolbar() {
       ),
       m_operations.buildButton(),
       ui::button(
+          {.out = &m_showHiddenButton,
+           .glyph = "eye-off",
+           .glyphSize = Style::baseGlyphSize,
+           .variant = ButtonVariant::Ghost,
+           .tooltip = luciole::shortcutTooltip(i18n::tr("actions.view.show-hidden"), Action::ShowHidden),
+           .onClick = [this] { dispatchAction(Action::ShowHidden); }}
+      ),
+      ui::button(
           {.out = &m_menuButton,
            .glyph = "dots-vertical",
            .glyphSize = Style::baseGlyphSize,
@@ -4004,6 +4016,19 @@ void BrowserPage::openPopup(
   }
 }
 
+void BrowserPage::syncShowHiddenButton() {
+  if (m_showHiddenButton == nullptr) {
+    return;
+  }
+  const bool show = browser().model().filter().showHidden;
+  m_showHiddenButton->setCustomPalette(
+      luciole::ghostHighlightPalette(m_savedSettings.highlightOpacity, m_savedSettings.hoverOpacity)
+  );
+  m_showHiddenButton->setGlyph(show ? "eye" : "eye-off");
+  m_showHiddenButton->setSelected(show);
+  m_showHiddenButton->setTooltip(luciole::shortcutTooltip(i18n::tr("actions.view.show-hidden"), Action::ShowHidden));
+}
+
 void BrowserPage::toggleHidden() {
   browser().toggleHidden();
   const bool show = browser().model().filter().showHidden;
@@ -4012,6 +4037,7 @@ void BrowserPage::toggleHidden() {
       column->browser->toggleHidden();
     }
   }
+  syncShowHiddenButton();
   if (choosing()) {
     m_preferences.submit({{luciole::BrowserPreference::ChooserShowHidden, show}});
   } else {
