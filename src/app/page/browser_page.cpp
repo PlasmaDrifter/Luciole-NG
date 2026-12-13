@@ -127,7 +127,7 @@ BrowserPage::BrowserPage(
   m_gridZoom = static_cast<std::size_t>(
       std::ranges::find(luciole::kGridIconSizes, settings.gridIconSize) - luciole::kGridIconSizes.begin()
   );
-  browser().setViewDefaults(settings.viewMode, settings.gridIconSize);
+  browser().setViewDefaults(settings.viewMode, settings.gridIconSize, settings.listIconSize);
   m_browser.setFolderViews(m_folderViews);
   m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
   m_browser.setFolderSizeEnabled(settings.calculateFolderSizes);
@@ -144,7 +144,9 @@ BrowserPage::BrowserPage(
   m_thumbnailClearing = m_thumbnails.clearing();
   m_thumbnailError = m_thumbnails.error();
   m_browser.setCaptureViewport([this] {
-    luciole::BrowseViewport viewport{.mode = m_viewMode, .iconSize = static_cast<int>(gridIconSize())};
+    luciole::BrowseViewport viewport{
+        .mode = m_viewMode, .iconSize = static_cast<int>(gridIconSize()), .listIconSize = m_listIconSize
+    };
     viewport.grouped = !browser().model().groupStarts().empty();
     if (m_list) {
       viewport.vertical = m_list->scrollView().scrollOffset();
@@ -605,8 +607,12 @@ luciole::BrowserSettings BrowserPage::options() const {
   value.columnWidths = m_detailsHeader.columnWidths();
   // New tabs start from the defaults, not from the current folder's own settings.
   value.sort = m_folderView.enabled() ? browser().defaultSort() : browser().model().sort();
-  if (m_folderView.enabled() && !m_miller.enabled()) {
-    value.viewMode = browser().defaultViewMode();
+  if (m_folderView.enabled()) {
+    value.gridIconSize = browser().defaultIconSize();
+    value.listIconSize = browser().defaultListIconSize();
+    if (!m_miller.enabled()) {
+      value.viewMode = browser().defaultViewMode();
+    }
   }
   value.showHidden = browser().model().filter().showHidden;
   value.showBackups = browser().model().filter().showBackups;
@@ -952,15 +958,16 @@ void BrowserPage::hide() {
   deactivate();
   if (m_visible && m_list) {
     m_inactiveViewport = luciole::BrowseViewport{
-        m_viewMode,
-        static_cast<int>(gridIconSize()),
-        m_list->scrollView().scrollOffset(),
-        m_detailsHeader.offset(),
-        m_list->firstVisibleOffset(),
-        m_list->firstVisibleIndex() && *m_list->firstVisibleIndex() < browser().model().rows().size()
+        .mode = m_viewMode,
+        .iconSize = static_cast<int>(gridIconSize()),
+        .vertical = m_list->scrollView().scrollOffset(),
+        .horizontal = m_detailsHeader.offset(),
+        .withinRow = m_list->firstVisibleOffset(),
+        .first = m_list->firstVisibleIndex() && *m_list->firstVisibleIndex() < browser().model().rows().size()
             ? std::optional(browser().model().rows()[*m_list->firstVisibleIndex()])
             : std::nullopt,
-        !browser().model().groupStarts().empty()
+        .grouped = !browser().model().groupStarts().empty(),
+        .listIconSize = m_listIconSize
     };
     // Releasing the cells lets the shared ThumbnailService evict this page's thumbnails when its budget needs room.
     m_list->setAdapter(nullptr);
@@ -1940,7 +1947,7 @@ void BrowserPage::runAction(
        [](BrowserPage& page, const Call& call) {
          const auto& folder = *call.request.folder;
          page.m_sidebar.pinFolders(
-             {{luciole::locationBreadcrumbs(folder).back().label, folder, {}}}, page.m_pins.bookmarks().size()
+             {{luciole::locationBreadcrumbs(folder).back().label, folder, {}, {}}}, page.m_pins.bookmarks().size()
          );
        }},
       {Action::UnpinCurrent, [](BrowserPage& page, const Call& call) { page.m_pins.remove(*call.request.folder); }},
@@ -2150,7 +2157,7 @@ void BrowserPage::pinTargets(const std::vector<luciole::DirectoryEntry>& targets
   std::vector<luciole::Bookmark> pins;
   for (const auto& target : targets) {
     if (auto location = target.location(); !m_pins.contains(location)) {
-      pins.push_back({target.displayName(), std::move(location), {}});
+      pins.push_back({target.displayName(), std::move(location), {}, {}});
     }
   }
   m_sidebar.pinFolders(std::move(pins), m_pins.bookmarks().size());
@@ -2470,14 +2477,16 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
     m_viewMode = browser().viewport().mode;
   }
   if (m_settingsController.open() && (force || before.gridIconSize != settings.gridIconSize)) {
+    browser().setDefaultIconSize(settings.gridIconSize);
+    const auto found = std::ranges::find(luciole::kGridIconSizes, browser().viewport().iconSize);
     m_gridZoom = static_cast<std::size_t>(
-        std::ranges::find(luciole::kGridIconSizes, settings.gridIconSize) - luciole::kGridIconSizes.begin()
+        found != luciole::kGridIconSizes.end() ? found - luciole::kGridIconSizes.begin() : 0
     );
     m_zoomScroll = 0;
-    browser().setDefaultIconSize(settings.gridIconSize);
   }
   if (m_settingsController.open() && (force || before.listIconSize != settings.listIconSize)) {
-    m_listIconSize = settings.listIconSize;
+    browser().setDefaultListIconSize(settings.listIconSize);
+    m_listIconSize = browser().viewport().listIconSize;
     m_zoomScroll = 0;
   }
   if (m_settingsController.open() && (force || before.millerIconSize != settings.millerIconSize)) {
@@ -2764,10 +2773,11 @@ void BrowserPage::changeGridZoom(int requested) {
   m_gridZoom = zoom;
   if (choosing()) {
     m_preferences.submit({{luciole::BrowserPreference::ChooserGridIconSize, luciole::kGridIconSizes[m_gridZoom]}});
-  } else {
+    browser().setDefaultIconSize(static_cast<int>(gridIconSize()));
+  } else if (!m_folderView.saveGridIconSize(luciole::kGridIconSizes[m_gridZoom])) {
     m_preferences.saveGridIconSize(luciole::kGridIconSizes[m_gridZoom]);
+    browser().setDefaultIconSize(static_cast<int>(gridIconSize()));
   }
-  browser().setDefaultIconSize(static_cast<int>(gridIconSize()));
   m_browserDirty = true;
   m_surface->requestUpdate();
 }
@@ -2786,8 +2796,9 @@ void BrowserPage::changeRowIconSize(int size) {
     m_listIconSize = size;
     if (choosing()) {
       m_preferences.submit({{luciole::BrowserPreference::ChooserListIconSize, size}});
-    } else {
+    } else if (!m_folderView.saveListIconSize(size)) {
       m_preferences.saveListIconSize(size);
+      browser().setDefaultListIconSize(size);
     }
   }
   m_browserDirty = true;
@@ -2886,11 +2897,22 @@ void BrowserPage::syncBrowser() {
     m_visitSerial = browser().visitSerial();
     const auto& viewport = browser().viewport();
     m_viewMode = m_miller.enabled() ? luciole::ViewMode::Miller : viewport.mode;
+    const auto found = std::ranges::find(luciole::kGridIconSizes, viewport.iconSize);
     m_gridZoom = static_cast<std::size_t>(
-        std::ranges::find(luciole::kGridIconSizes, viewport.iconSize) - luciole::kGridIconSizes.begin()
+        found != luciole::kGridIconSizes.end() ? found - luciole::kGridIconSizes.begin() : 0
     );
+    if (!m_miller.enabled()) {
+      m_listIconSize = viewport.listIconSize;
+    }
     m_detailsHeader.setOffset(0);
     m_fileKeys.resetReveal();
+  } else if (!choosing() && !m_miller.enabled()) {
+    const auto& viewport = browser().viewport();
+    const auto found = std::ranges::find(luciole::kGridIconSizes, viewport.iconSize);
+    if (found != luciole::kGridIconSizes.end()) {
+      m_gridZoom = static_cast<std::size_t>(found - luciole::kGridIconSizes.begin());
+    }
+    m_listIconSize = viewport.listIconSize;
   }
   m_fileKeys.applyPendingCursor();
   m_browser.setExpandableFolders(

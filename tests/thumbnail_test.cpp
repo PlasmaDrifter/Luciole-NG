@@ -9,6 +9,7 @@
 #include "render/core/image_orientation.h"
 #include "render/core/image_resize.h"
 #include "test_check.h"
+#include "thumbnails/folder_thumbnail.h"
 #include "thumbnails/thumbnail_provider.h"
 #include "thumbnails/thumbnail_service.h"
 #include "thumbnails/thumbnail_store.h"
@@ -1476,6 +1477,82 @@ namespace {
     pump.until([&] { return all->ready; });
     TEST_CHECK(static_cast<bool>(all->pixels));
   }
+  void testFolderCollageThumbnails(const Fixture& fixture) {
+    Pump pump;
+    const auto folder = fixture.root / "album";
+    fs::create_directory(folder);
+    for (int i = 1; i <= 4; ++i) {
+      write(folder / std::format("photo-{}.png", i), png(picture(32, 24)));
+    }
+    const auto emptyFolder = fixture.root / "empty-album";
+    fs::create_directory(emptyFolder);
+    const auto customFolder = fixture.root / "custom-album";
+    fs::create_directory(customFolder);
+    write(customFolder / "photo.png", png(picture(32, 24)));
+    const auto customIconPath = fixture.root / "custom-cover.png";
+    write(customIconPath, png(picture(32, 24)));
+    {
+      std::ofstream dotDir(customFolder / ".directory");
+      dotDir << "[Desktop Entry]\nIcon=" << customIconPath.string() << "\n";
+    }
+    const auto coloredFolder = fixture.root / "colored-album";
+    fs::create_directory(coloredFolder);
+    write(coloredFolder / "photo.png", png(picture(32, 24)));
+    {
+      std::ofstream dotDir(coloredFolder / ".directory");
+      dotDir << "[Desktop Entry]\nIcon=folder_color_blue\n";
+    }
+
+    const auto folderEntry = [&](const fs::path& dir) {
+      luciole::DirectoryEntry result;
+      result.id = 200;
+      result.place = luciole::Location::fromPath(dir.native());
+      result.name = dir.filename().string();
+      result.type = luciole::FileType::Directory;
+      result.modifiedSeconds = 123;
+      result.contentType = "inode/directory";
+      return result;
+    };
+
+    luciole::ThumbnailService thumbnails;
+    auto collage = thumbnails.request(folderEntry(folder), 96);
+    TEST_CHECK(collage != nullptr);
+    pump.until([&] { return collage->ready; });
+    TEST_CHECK(collage->pixels && collage->pixels->width > 0 && collage->pixels->height > 0);
+    // Folder thumbnails do not show the transparency checkerboard and are excluded from preview prepared().
+    TEST_CHECK(!collage->hasTransparency);
+    TEST_CHECK(!thumbnails.prepared(folderEntry(folder)));
+
+    auto empty = thumbnails.request(folderEntry(emptyFolder), 96);
+    TEST_CHECK(empty != nullptr);
+    pump.until([&] { return empty->ready; });
+    TEST_CHECK(!empty->pixels);
+
+    auto custom = thumbnails.request(folderEntry(customFolder), 96);
+    TEST_CHECK(custom != nullptr);
+    pump.until([&] { return custom->ready; });
+    TEST_CHECK(!custom->pixels);
+
+    auto colored = thumbnails.request(folderEntry(coloredFolder), 96);
+    TEST_CHECK(colored != nullptr);
+    pump.until([&] { return colored->ready; });
+    TEST_CHECK(colored->pixels && colored->pixels->width > 0 && colored->pixels->height > 0);
+
+    // Turning folderThumbnails off rejects folder requests.
+    auto options = thumbnails.options();
+    options.folderThumbnails = false;
+    thumbnails.setOptions(options);
+    TEST_CHECK(!thumbnails.request(folderEntry(folder), 96));
+
+    // Direct collage composition handles 1..4 tiles cleanly.
+    const auto tile = picture(32, 24);
+    for (std::size_t count = 1; count <= 4; ++count) {
+      const std::vector<LoadedImageFile> tiles(count, tile);
+      const auto composed = luciole::composeFolderCollage(tiles, 92, 66);
+      TEST_CHECK(composed.width == 92 && composed.height == 66);
+      TEST_CHECK(composed.rgba.size() == 92U * 66U * 4U);
+    }
+  }
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1511,6 +1588,7 @@ int main(int argc, char** argv) {
     testPublicationAndSourceChanges(fixture);
     testService(fixture);
     testNetworkFilesystemPolicy(fixture);
+    testFolderCollageThumbnails(fixture);
     std::println("thumbnail checks passed");
     return 0;
   } catch (const std::exception& error) {

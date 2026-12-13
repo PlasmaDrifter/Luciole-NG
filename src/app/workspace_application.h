@@ -81,6 +81,8 @@ class WorkspaceApplication {
     bool stripVisible = true;
     bool tabsHidden = false;
     bool centerTabs = false;
+    bool alignTabsToLocation = true;
+    float lastTabLead = 0.0F;
     float pointerX = 0, pointerY = 0;
     float resizeStart = 0.5F;
     std::optional<int> previewDragWidth;

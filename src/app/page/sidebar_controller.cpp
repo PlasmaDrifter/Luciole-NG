@@ -79,6 +79,7 @@ void SidebarController::load(const luciole::BrowserSettings& settings) {
   m_showDrives = settings.showDrives;
   m_showNetwork = settings.showNetwork;
   m_showRecent = shownRecent(settings);
+  m_showTrash = settings.showTrash;
   m_showToggle = settings.showSidebarButton;
 }
 
@@ -110,6 +111,12 @@ void SidebarController::applySettings(
     m_showRecent = shownRecent(settings);
     if (m_places) {
       m_places->setShowRecent(m_showRecent);
+    }
+  }
+  if (force || before.showTrash != settings.showTrash) {
+    m_showTrash = settings.showTrash;
+    if (m_places) {
+      m_places->setShowTrash(m_showTrash);
     }
   }
   if (force || before.sidebarWidth != settings.sidebarWidth) {
@@ -215,6 +222,7 @@ void SidebarController::configureCallbacks() {
   m_places->setShowDrives(m_showDrives);
   m_places->setShowNetwork(m_showNetwork);
   m_places->setShowRecent(m_showRecent);
+  m_places->setShowTrash(m_showTrash);
   m_places->setOpenCallback([this](const luciole::Location& location) {
     m_page.setActionMessage({});
     m_page.browser().open(location);

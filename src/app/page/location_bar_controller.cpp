@@ -120,6 +120,16 @@ std::unique_ptr<Flex> LocationBarController::buildLocationArea() {
   return locationArea;
 }
 
+float LocationBarController::locationBarLeft() const {
+  if (m_locationArea == nullptr) {
+    return 0.0F;
+  }
+  float x = 0.0F;
+  float y = 0.0F;
+  Node::absolutePosition(m_locationArea, x, y);
+  return x;
+}
+
 std::unique_ptr<Flex> LocationBarController::buildSearchArea() {
   auto searchArea = ui::row(
       {.out = &m_searchArea,

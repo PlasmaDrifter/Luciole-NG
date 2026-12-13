@@ -16,6 +16,22 @@ namespace luciole {
   // The pin the Recent row follows: Home when it is pinned; nullopt puts Recent first.
   std::optional<std::size_t> pinBeforeRecent(const std::vector<Bookmark>& pins);
 
+  struct PlaceColorPreset {
+    const char* labelKey;
+    const char* hex;
+  };
+  inline constexpr std::array<PlaceColorPreset, 9> kPlaceColorPresets{{
+      {"place.color.red", "#e05d5d"},
+      {"place.color.orange", "#e88b4d"},
+      {"place.color.yellow", "#e0b84c"},
+      {"place.color.green", "#57b879"},
+      {"place.color.teal", "#48b5a3"},
+      {"place.color.blue", "#4c9be8"},
+      {"place.color.indigo", "#6f7ae8"},
+      {"place.color.purple", "#a46ee8"},
+      {"place.color.pink", "#e0689f"},
+  }};
+
   // Read platform user-directory configuration once at startup, outside Render.
   std::vector<UserPlace> configuredUserPlaces();
 
@@ -37,6 +53,8 @@ namespace luciole {
     bool move(const Location& location, std::size_t position);
     bool rename(const Bookmark& expected, std::string label);
     bool setIcon(const Bookmark& expected, std::string iconName);
+    bool setIconColor(const Bookmark& expected, std::string iconColor);
+    bool setIconAppearance(const Bookmark& expected, std::string iconName, std::string iconColor);
     // Separator lines between Places rows, each as the row it sits before. move() keeps them where they are, so the
     // pin crosses them; add() and removing pins keep each in front of the same row that stays.
     const std::vector<std::size_t>& separators() const;

@@ -1917,13 +1917,15 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
       && decorated == host.decorated
       && stripVisible == host.stripVisible
       && tabsHidden == host.tabsHidden
-      && m_defaults.centerTabs == host.centerTabs) {
+      && m_defaults.centerTabs == host.centerTabs
+      && m_defaults.alignTabsToLocation == host.alignTabsToLocation) {
     return;
   }
   host.decorated = decorated;
   host.stripVisible = stripVisible;
   host.tabsHidden = tabsHidden;
   host.centerTabs = m_defaults.centerTabs;
+  host.alignTabsToLocation = m_defaults.alignTabsToLocation;
   const float scrollOffset = host.tabScroll ? host.tabScroll->scrollOffset() : 0.0F;
   // Only a press held on the strip is lost with it; presses held in the panes survive the rebuild.
   if (host.dispatcher.pointerCaptured() && !host.pointerPage) {
@@ -1950,7 +1952,9 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
   scroll->setVisible(!host.tabsHidden);
   auto tabs = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs, .height = kTabStripHeight});
   scroll->content()->setDirection(FlexDirection::Horizontal);
-  scroll->content()->setJustify(host.centerTabs ? FlexJustify::Center : FlexJustify::Start);
+  scroll->content()->setJustify(
+      !host.alignTabsToLocation && host.centerTabs ? FlexJustify::Center : FlexJustify::Start
+  );
   const auto windowId = host.id;
   auto tabPalette = Button::defaultPalette(ButtonVariant::Ghost);
   tabPalette.hover.bg = colorSpecFromRole(ColorRole::SurfaceContainerHigh);
@@ -2078,8 +2082,8 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
       ui::box(
           {.out = &host.stripLead,
            .fill = clearColorSpec(),
-           .visible = !host.tabsHidden && host.centerTabs,
-           .participatesInLayout = !host.tabsHidden && host.centerTabs}
+           .visible = !host.tabsHidden && (host.alignTabsToLocation || host.centerTabs),
+           .participatesInLayout = !host.tabsHidden && (host.alignTabsToLocation || host.centerTabs)}
       ),
       std::move(scroll), std::move(actions)
   );
@@ -2336,13 +2340,26 @@ void WorkspaceApplication::prepare(Host& host, bool layout) {
   auto& renderer = host.surface.renderTarget().renderer();
   const auto width = static_cast<float>(host.surface.width()), height = static_cast<float>(host.surface.height());
   host.root->arrange(renderer, {0, 0, width, height});
-  // The leading spacer mirrors the trailing buttons while the tabs fit centered, then shrinks to give them its room.
+  host.toolbarNode->setVisible(!active.overlay());
+  active.sidebar()->setVisible(!active.overlay());
+  if (!active.overlay()) {
+    host.toolbarNode->arrange(renderer, {0, stripHeight, width, kNavigationToolbarHeight});
+  }
+  // Align tabs with the left edge of the location bar when requested; otherwise mirror trailing actions to center.
   const float actionsWidth = host.stripActions->measure(renderer, {}).width;
-  const float tabRoom = width
-      - 2.0F * (kWorkspaceInset + Style::spaceXs)
-      - actionsWidth
-      - host.tabScroll->content()->measure(renderer, {}).width;
-  host.stripLead->setSize(std::clamp(tabRoom, 0.0F, actionsWidth), Style::controlHeightSm);
+  const float tabRoom = std::max(
+      0.0F,
+      width - 2.0F * (kWorkspaceInset + Style::spaceXs) - actionsWidth - host.tabScroll->content()->measure(renderer, {}).width
+  );
+  if (host.alignTabsToLocation) {
+    const float targetLead = !active.overlay()
+        ? std::max(0.0F, active.locationBarLeft() - kWorkspaceInset - Style::spaceXs)
+        : host.lastTabLead;
+    host.lastTabLead = targetLead;
+    host.stripLead->setSize(std::clamp(targetLead, 0.0F, tabRoom), Style::controlHeightSm);
+  } else {
+    host.stripLead->setSize(std::clamp(tabRoom, 0.0F, actionsWidth), Style::controlHeightSm);
+  }
   host.strip->arrange(renderer, {0, 0, width, kTabStripHeight});
   layoutTabDrag(host, renderer);
   const float footer = host.chooser ? kChooserFooterHeight : 0.0F;
@@ -2350,8 +2367,6 @@ void WorkspaceApplication::prepare(Host& host, bool layout) {
     host.chooser->sync();
     host.chooserFooter->arrange(renderer, {0, height - footer, width, footer});
   }
-  host.toolbarNode->setVisible(!active.overlay());
-  active.sidebar()->setVisible(!active.overlay());
   if (active.overlay()) {
     host.divider->setVisible(false);
     host.activePaneBar->setVisible(false);
@@ -2361,7 +2376,6 @@ void WorkspaceApplication::prepare(Host& host, bool layout) {
     syncTooltip(host);
     return;
   }
-  host.toolbarNode->arrange(renderer, {0, stripHeight, width, kNavigationToolbarHeight});
   // Chrome (tabs, toolbar, sidebar) wraps one flush content plane: panes and the docked preview touch, separated
   // only by 1px lines; the plane's top-left corner is rounded where it meets the sidebar.
   const float top = stripHeight + kNavigationToolbarHeight;

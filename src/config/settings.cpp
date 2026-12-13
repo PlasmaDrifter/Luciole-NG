@@ -387,6 +387,9 @@ namespace {
       describe(P::ShowBackups, "show_backups", [](S& s) -> auto& { return s.showBackups; }),
       describe(P::AlwaysShowTabBar, "always_show_tab_bar", [](S& s) -> auto& { return s.alwaysShowTabBar; }),
       describe(P::CenterTabs, "center_tabs", [](S& s) -> auto& { return s.centerTabs; }),
+      describe(
+          P::AlignTabsToLocation, "align_tabs_to_location", [](S& s) -> auto& { return s.alignTabsToLocation; }
+      ),
       describe(P::AlwaysShowStatusBar, "always_show_status_bar", [](S& s) -> auto& { return s.alwaysShowStatusBar; }),
       describe(P::CompactMenus, "compact_menus", [](S& s) -> auto& { return s.compactMenus; }),
       describe(P::ContextMenuIcons, "context_menu_icons", [](S& s) -> auto& { return s.contextMenuIcons; }),
@@ -455,6 +458,7 @@ namespace {
       describe(P::ShowDrives, "show_drives", [](S& s) -> auto& { return s.showDrives; }),
       describe(P::ShowNetwork, "show_network", [](S& s) -> auto& { return s.showNetwork; }),
       describe(P::ShowRecent, "show_recent", [](S& s) -> auto& { return s.showRecent; }),
+      describe(P::ShowTrash, "show_trash", [](S& s) -> auto& { return s.showTrash; }),
       describe(P::RememberRecent, "remember_recent", [](S& s) -> auto& { return s.rememberRecent; }),
       describe(P::ExpandableFolders, "expandable_folders", [](S& s) -> auto& { return s.expandableFolders; }),
       describe(P::CalculateFolderSizes, "calculate_folder_sizes", [](S& s) -> auto& { return s.calculateFolderSizes; }),
@@ -563,6 +567,7 @@ namespace {
           P::ThumbnailPolicy, "thumbnail_policy", [](S& s) -> auto& { return s.thumbnails.policy; },
           {kThumbnailPolicies}
       ),
+      describe(P::FolderThumbnails, "folder_thumbnails", [](S& s) -> auto& { return s.thumbnails.folderThumbnails; }),
       describe(
           P::ThumbnailMaxFileMib, "thumbnail_max_file_mib", [](S& s) -> auto& { return s.thumbnails.maxFileMiB; },
           {between<1, 1024>, "expected an integer from 1 to 1024"}

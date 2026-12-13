@@ -8,6 +8,7 @@ namespace luciole {
     ThumbnailPolicy policy = ThumbnailPolicy::Local;
     int maxFileMiB = 64; // Source cap for files outside the seekable video/audio providers.
     int cacheMiB = 1024;
+    bool folderThumbnails = true;
     bool operator==(const ThumbnailOptions&) const = default;
   };
 } // namespace luciole

@@ -27,6 +27,10 @@ luciole::FileIcon::FileIcon(FileIconCache& cache, float size, ThumbnailService* 
   m_checkerboard->setHitTestVisible(false);
   m_image = static_cast<ImageNode*>(addChild(std::make_unique<ImageNode>()));
   m_image->setFitMode(ImageFitMode::Contain);
+  m_collage = static_cast<ImageNode*>(addChild(std::make_unique<ImageNode>()));
+  m_collage->setFitMode(ImageFitMode::Contain);
+  m_collage->setVisible(false);
+  m_collage->setHitTestVisible(false);
   for (const auto& [badge, glyph, name] :
        {std::tuple{&m_linkEmblem, &m_linkGlyph, "arrow-up-right"},
         std::tuple{&m_readOnlyEmblem, &m_readOnlyGlyph, "lock"}}) {
@@ -104,7 +108,12 @@ void luciole::FileIcon::bindFile(const DirectoryEntry& entry, ColorSpec foregrou
     m_thumbnailSource = entry;
   }
   if (!sameHandle) {
-    m_source = iconSource(entry.icon);
+    const auto nextSource = iconSource(entry.icon);
+    if (entry.type == luciole::FileType::Directory && nextSource != m_source) {
+      m_thumbnail.reset();
+      m_thumbnailPixels = 0;
+    }
+    m_source = nextSource;
   }
   m_sourceHandle = entry.icon;
   m_foreground = foreground;
@@ -165,7 +174,16 @@ void luciole::FileIcon::clearArtwork() {
   m_texture.reset();
   m_requestedPixels.reset();
   m_image->setTextureId({});
+  clearCollage();
   clearCheckerboard();
+}
+
+void luciole::FileIcon::clearCollage() {
+  m_pendingCollageTexture.reset();
+  m_collageTexture.reset();
+  m_requestedCollagePixels.reset();
+  m_collage->setTextureId({});
+  m_collage->setVisible(false);
 }
 
 void luciole::FileIcon::clearCheckerboard() {
@@ -220,6 +238,33 @@ void luciole::FileIcon::updateArtwork(const std::shared_ptr<const FileIconImage>
       }
     }
     m_requestedPixels = asset->pixels;
+  }
+}
+
+void luciole::FileIcon::updateCollage(const std::shared_ptr<const FileIconImage>& asset, bool sameItem) {
+  if (!asset || !asset->pixels) {
+    if (!sameItem || !asset || asset->ready) {
+      clearCollage();
+    } else if (!m_pendingCollageTexture.empty()) {
+      m_pendingCollageTexture.reset();
+      m_requestedCollagePixels.reset();
+    }
+    return;
+  }
+
+  if (!sameItem || asset->pixels != m_requestedCollagePixels) {
+    m_pendingCollageTexture.reset();
+    const PreparedTextureRequest request{.source = asset->sourceKey, .revision = asset->revision, .mipmap = false};
+    const bool retainTexture = sameItem && m_collageTexture.texture().valid();
+    if (!retainTexture || !m_collageTexture.setPreparedImage(request, asset->pixels)) {
+      auto lease = acquireTexture(request, asset->pixels);
+      if (retainTexture) {
+        m_pendingCollageTexture = std::move(lease);
+      } else {
+        m_collageTexture = std::move(lease);
+      }
+    }
+    m_requestedCollagePixels = asset->pixels;
   }
 }
 
@@ -308,6 +353,16 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
     return;
   }
   const int pixels = static_cast<int>(std::ceil(m_size * renderer.renderScale()));
+  const bool isRegular = m_thumbnailSource
+      && m_thumbnailSource->type == luciole::FileType::Regular
+      && !m_thumbnailSource->symlink
+      && m_thumbnailSource->modifiedSeconds;
+  const bool isFolder = m_thumbnailSource
+      && m_thumbnailSource->type == luciole::FileType::Directory
+      && !m_thumbnailSource->symlink
+      && m_thumbnailSource->modifiedSeconds
+      && m_previewHeight <= 0.0F
+      && m_size >= 32.0F;
   if (m_thumbnails && m_metadataPending) {
     // Retain only an existing live cache lease. Policy changes, explicit eviction and confirmed source changes
     // still retire it, and no new decode uses the previous facts while the listing is pending.
@@ -315,24 +370,25 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
       m_thumbnail.reset();
       m_thumbnailPixels = 0;
     }
-  } else if (
-      m_thumbnails
-      && m_thumbnailSource
-      && m_thumbnailSource->type == luciole::FileType::Regular
-      && !m_thumbnailSource->symlink
-      && m_thumbnailSource->modifiedSeconds
-  ) {
+  } else if (m_thumbnails && (isRegular || isFolder)) {
     if (pixels != m_thumbnailPixels || !m_thumbnails->touch(m_thumbnail, m_thumbnailVisible)) {
       m_thumbnail = m_thumbnails->request(*m_thumbnailSource, pixels, m_thumbnailVisible);
       m_thumbnailPixels = pixels;
     }
+  } else if (m_thumbnail) {
+    m_thumbnail.reset();
+    m_thumbnailPixels = 0;
   }
-  const auto asset = m_prepared && m_prepared->pixels            ? m_prepared
-      : m_thumbnailVisible && m_thumbnail && m_thumbnail->pixels ? m_thumbnail
-                                                                 : m_cache.request(m_source, pixels);
+  const auto asset = m_prepared && m_prepared->pixels                         ? m_prepared
+      : (!isFolder && m_thumbnailVisible && m_thumbnail && m_thumbnail->pixels) ? m_thumbnail
+                                                                                : m_cache.request(m_source, pixels);
+  const auto collageAsset =
+      isFolder && m_thumbnailVisible && m_thumbnail && m_thumbnail->pixels ? m_thumbnail : nullptr;
   m_asset = asset;
+  const bool sameItem = !std::exchange(m_newItem, false);
   // While the cell still shows the same item, its current artwork stays up until the replacement can be drawn.
-  updateArtwork(asset, !std::exchange(m_newItem, false));
+  updateArtwork(asset, sameItem);
+  updateCollage(collageAsset, sameItem);
   updateCheckerboard();
   const bool checkerReady = m_checkerTexture.empty() || m_checkerTexture.failed() || m_checkerTexture.texture().valid();
   if (m_pendingTexture.failed()) {
@@ -341,6 +397,11 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
     m_texture = std::move(m_pendingTexture);
     m_textureCheckerboard = m_requestedCheckerboard;
     m_textureSymbolic = asset->symbolic;
+  }
+  if (m_pendingCollageTexture.failed()) {
+    m_pendingCollageTexture.reset();
+  } else if (m_pendingCollageTexture.texture().valid()) {
+    m_collageTexture = std::move(m_pendingCollageTexture);
   }
   const auto texture = m_texture.texture();
   m_image->setVisible(!m_textureCheckerboard || checkerReady);
@@ -367,6 +428,17 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
     m_image->setPosition(0, 0);
     m_image->setSize(width(), height());
   }
+  const auto collageTexture = m_collageTexture.texture();
+  const bool showCollage = isFolder && texture.valid() && collageTexture.valid();
+  m_collage->setVisible(showCollage);
+  if (showCollage) {
+    m_collage->setTextureId(collageTexture.id);
+    m_collage->setTextureSize(collageTexture.width, collageTexture.height);
+    m_collage->setPosition(left + imageWidth * 0.14F, (bottom - imageHeight) + imageHeight * 0.30F);
+    m_collage->setSize(imageWidth * 0.72F, imageHeight * 0.52F);
+  } else {
+    m_collage->setTextureId({});
+  }
   m_image->setRadius(roundPreview ? Style::radiusMd : 0.0F);
   m_image->setBorder(
       roundPreview ? resolveColorSpec(colorSpecFromRole(ColorRole::OutlineVariant)) : Color{},
@@ -392,6 +464,8 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
 }
 void luciole::FileIcon::doInvalidateGpuResources(Renderer&) {
   m_image->setTextureId({});
+  m_collage->setTextureId({});
+  m_collage->setVisible(false);
   m_checkerClip->setVisible(false);
   markLayoutDirty();
 }

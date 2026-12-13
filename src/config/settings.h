@@ -32,11 +32,12 @@ namespace luciole {
     bool restoreLastWindow = false;
     bool singleWindow = false;
     ViewMode viewMode = ViewMode::List;
-    bool rememberFolderViews = false; // Sort and view mode changes apply to the current folder only.
+    bool rememberFolderViews = true; // Sort, view mode and icon size changes apply to the current folder only.
     bool showHidden = false;
     bool showBackups = true;
     bool alwaysShowTabBar = true;
     bool centerTabs = false;
+    bool alignTabsToLocation = true;
     bool alwaysShowStatusBar = false;
     bool compactMenus = true;
     bool contextMenuIcons = true;
@@ -50,7 +51,7 @@ namespace luciole {
     OperationsButton operationsButton = OperationsButton::Always;
     ToolbarOrder toolbarOrder = kDefaultToolbarOrder;
     bool reduceAnimations = false;
-    bool useSSD = true;
+    bool useSSD = false;
     bool showFolderInTitle = true; // Browser windows title themselves after the shown folder.
     ColorScheme colorScheme = ColorScheme::Auto;
     double backgroundOpacity = 1.0; // 0 (clear) to 1 (opaque) for the window background.
@@ -65,6 +66,7 @@ namespace luciole {
     bool showDrives = true;
     bool showNetwork = true;
     bool showRecent = true;
+    bool showTrash = true;
     // Add the files Luciole opens or chooses to the recent list other applications share.
     bool rememberRecent = true;
     bool expandableFolders = false;
@@ -122,6 +124,7 @@ namespace luciole {
     ShowBackups,
     AlwaysShowTabBar,
     CenterTabs,
+    AlignTabsToLocation,
     AlwaysShowStatusBar,
     CompactMenus,
     ContextMenuIcons,
@@ -165,6 +168,7 @@ namespace luciole {
     ShowDrives,
     ShowNetwork,
     ShowRecent,
+    ShowTrash,
     RememberRecent,
     ExpandableFolders,
     CalculateFolderSizes,
@@ -207,6 +211,7 @@ namespace luciole {
     LocationColumnWidth,
     ItemsColumnWidth,
     ThumbnailPolicy,
+    FolderThumbnails,
     ThumbnailMaxFileMib,
     ThumbnailCacheMib,
     TerminalCommand,
@@ -249,6 +254,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowBackups{Id::ShowBackups};
     static constexpr PreferenceKey<bool> AlwaysShowTabBar{Id::AlwaysShowTabBar};
     static constexpr PreferenceKey<bool> CenterTabs{Id::CenterTabs};
+    static constexpr PreferenceKey<bool> AlignTabsToLocation{Id::AlignTabsToLocation};
     static constexpr PreferenceKey<bool> AlwaysShowStatusBar{Id::AlwaysShowStatusBar};
     static constexpr PreferenceKey<bool> CompactMenus{Id::CompactMenus};
     static constexpr PreferenceKey<bool> ContextMenuIcons{Id::ContextMenuIcons};
@@ -292,6 +298,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowDrives{Id::ShowDrives};
     static constexpr PreferenceKey<bool> ShowNetwork{Id::ShowNetwork};
     static constexpr PreferenceKey<bool> ShowRecent{Id::ShowRecent};
+    static constexpr PreferenceKey<bool> ShowTrash{Id::ShowTrash};
     static constexpr PreferenceKey<bool> RememberRecent{Id::RememberRecent};
     static constexpr PreferenceKey<bool> ExpandableFolders{Id::ExpandableFolders};
     static constexpr PreferenceKey<bool> CalculateFolderSizes{Id::CalculateFolderSizes};
@@ -334,6 +341,7 @@ namespace luciole {
     static constexpr PreferenceKey<int> LocationColumnWidth{Id::LocationColumnWidth};
     static constexpr PreferenceKey<int> ItemsColumnWidth{Id::ItemsColumnWidth};
     static constexpr PreferenceKey<luciole::ThumbnailPolicy> ThumbnailPolicy{Id::ThumbnailPolicy};
+    static constexpr PreferenceKey<bool> FolderThumbnails{Id::FolderThumbnails};
     static constexpr PreferenceKey<int> ThumbnailMaxFileMib{Id::ThumbnailMaxFileMib};
     static constexpr PreferenceKey<int> ThumbnailCacheMib{Id::ThumbnailCacheMib};
     static constexpr PreferenceKey<luciole::KeybindConfig> Keybinds{Id::Keybinds};

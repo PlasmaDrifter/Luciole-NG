@@ -29,10 +29,20 @@ namespace {
           ui::glyph({.out = &m_arrow, .glyph = "chevron-right", .glyphSize = 14})
       );
       insertChildAt(0, std::move(prefix));
+      insertChildAt(
+          1,
+          ui::row(
+              {.out = &m_customGlyphWrap,
+               .align = FlexAlign::Center,
+               .visible = false,
+               .participatesInLayout = false},
+              ui::glyph({.out = &m_customGlyph, .glyph = "folder", .glyphSize = luciole::kSideListGlyphSize})
+          )
+      );
     }
     void bind(
-        const luciole::TreeRowInfo& info, const std::string& text, const std::string& glyph, bool selected,
-        bool hovered, bool keyboardFocused, float width
+        const luciole::TreeRowInfo& info, const std::string& text, const std::string& glyph,
+        const std::string& iconColor, bool selected, bool hovered, bool keyboardFocused, float width
     ) {
       const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + 18.0F;
       m_prefix->setMinWidth(prefix);
@@ -45,7 +55,16 @@ namespace {
           : hovered                                       ? ColorRole::OnHover
                                                           : ColorRole::OnSurfaceVariant;
       m_arrow->setColor(colorSpecFromRole(foreground));
-      setGlyph(glyph);
+      const bool hasColor = !iconColor.empty() && !luciole::bookmarkIconColorProblem(iconColor);
+      m_customGlyphWrap->setVisible(hasColor);
+      m_customGlyphWrap->setParticipatesInLayout(hasColor);
+      if (hasColor) {
+        setGlyph("");
+        m_customGlyph->setGlyph(glyph);
+        m_customGlyph->setColor(fixedColorSpec(hex(iconColor)));
+      } else {
+        setGlyph(glyph);
+      }
       setText(info.status.empty() ? text : text + " · " + info.status);
       setSelected(selected);
       setHoveredVisual(hovered);
@@ -55,6 +74,8 @@ namespace {
   private:
     Flex* m_prefix = nullptr;
     Glyph* m_arrow = nullptr;
+    Flex* m_customGlyphWrap = nullptr;
+    Glyph* m_customGlyph = nullptr;
   };
 } // namespace
 
@@ -67,6 +88,7 @@ public:
     const auto id = m_owner.m_model.rows()[index];
     const auto* entry = m_owner.m_model.entry(id);
     const auto glyph = m_owner.m_glyphs.find(id);
+    const auto color = m_owner.m_iconColors.find(id);
     // Focus shows only after keyboard input, like the lib controls.
     const bool keyboardFocused = InputDispatcher::keyboardModality()
         && m_owner.m_grid->focusArea()->focused()
@@ -74,6 +96,7 @@ public:
     auto& button = static_cast<TreeButton&>(tile);
     button.bind(
         m_owner.m_tree.row(id), entry->displayName(), glyph == m_owner.m_glyphs.end() ? "folder" : glyph->second,
+        color == m_owner.m_iconColors.end() ? std::string{} : color->second,
         m_owner.m_current == entry->navigationLocation(), hovered, keyboardFocused, m_owner.width()
     );
   }
@@ -214,14 +237,17 @@ luciole::SidebarTreeView::~SidebarTreeView() {
   m_tree.setChangedCallback({});
 }
 void luciole::SidebarTreeView::setRoots(
-    const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool trashFull
+    const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool showTrash,
+    bool trashFull
 ) {
   DirectorySnapshot snapshot;
   snapshot.status = DirectoryStatus::Ready;
   std::vector<DirectoryEntry> entries;
   std::map<std::string, EntryId> roots;
   m_pinIndices.clear();
+  m_pinBookmarks.clear();
   m_glyphs.clear();
+  m_iconColors.clear();
   m_pinCount = pins.bookmarks().size();
   const auto addRoot = [&](const Location& target, const std::string& label, const std::string& glyph) {
     const auto& uri = target.uri();
@@ -249,10 +275,17 @@ void luciole::SidebarTreeView::setRoots(
   }
   for (std::size_t i = 0; i < pins.bookmarks().size(); ++i) {
     const auto& pin = pins.bookmarks()[i];
+    if (!showTrash && pin.location.isTrash()) {
+      if (recentAfter == i) {
+        addRoot(Location::recent(), i18n::tr("sidebar.tree.recent"), "history");
+      }
+      continue;
+    }
     const auto prior = m_rootIds.find(pin.location.uri());
     const auto id = prior == m_rootIds.end() ? m_nextRoot++ : prior->second;
     roots.emplace(pin.location.uri(), id);
     m_pinIndices.emplace(id, i);
+    m_pinBookmarks.emplace(id, pin);
     const auto known = std::ranges::find_if(pins.userPlaces(), [&](const auto& place) {
       return place.bookmark.location == pin.location;
     });
@@ -263,6 +296,9 @@ void luciole::SidebarTreeView::setRoots(
             : known == pins.userPlaces().end() ? "folder"
                                                : known->glyphName
     );
+    if (!pin.iconColor.empty()) {
+      m_iconColors.emplace(id, pin.iconColor);
+    }
     DirectoryEntry entry{
         .id = id,
         .place = pin.location,
@@ -319,8 +355,11 @@ void luciole::SidebarTreeView::prepare() {
   );
 }
 std::optional<luciole::Bookmark> luciole::SidebarTreeView::bookmark(EntryId id) const {
+  if (const auto pin = m_pinBookmarks.find(id); pin != m_pinBookmarks.end()) {
+    return pin->second;
+  }
   const auto* entry = m_model.entry(id);
-  return entry ? std::optional(Bookmark{entry->displayName(), entry->navigationLocation(), {}}) : std::nullopt;
+  return entry ? std::optional(Bookmark{entry->displayName(), entry->navigationLocation(), {}, {}}) : std::nullopt;
 }
 InputArea* luciole::SidebarTreeView::focusArea(const Location& location) {
   const auto found = std::ranges::find_if(m_model.rows(), [&](EntryId id) {

@@ -151,7 +151,7 @@ void luciole::SharedBookmarks::parse(const std::string& text) {
           if (!location.isTrash() || location == Location::trash()) {
             auto label = space == std::string_view::npos ? location.displayName().value_or(uri)
                                                          : std::string(value.substr(space + 1));
-            line.bookmark = Bookmark{displayLabel(std::move(label)), std::move(location), {}};
+            line.bookmark = Bookmark{displayLabel(std::move(label)), std::move(location), {}, {}};
             line.duplicate = seen.contains(line.bookmark->location.uri());
             if (!line.duplicate && m_bookmarks.size() < StateStore::bookmarkLimit) {
               seen.insert(line.bookmark->location.uri());

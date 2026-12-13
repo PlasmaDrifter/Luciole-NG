@@ -639,6 +639,7 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
     const auto next = gaps.nextShown(static_cast<std::size_t>(found - pins.begin()));
     return next && gaps.free(*next) ? next : std::nullopt;
   };
+  std::optional<std::size_t> iconColorRow;
   {
     entries.push_back({.label = "", .separator = true});
     if (!bookmark.location.isTrash()) {
@@ -651,6 +652,15 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
       entries.push_back(
           {.id = 8, .label = i18n::tr("actions.menu.change-icon"), .enabled = m_pins.editable(), .glyph = "paint"}
       );
+      if (m_pins.editable()) {
+        iconColorRow = entries.size();
+        entries.push_back(
+            {.id = 12,
+             .label = i18n::tr("actions.menu.icon-color"),
+             .hasSubmenu = true,
+             .glyph = "palette"}
+        );
+      }
     }
     entries.push_back(
         {.id = 3,
@@ -681,6 +691,7 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
          .glyph = "trash-x",
          .destructive = true}
     );
+    entries.push_back({.id = 9, .label = i18n::tr("actions.menu.hide-trash"), .glyph = "eye-off"});
     entries.push_back({.label = "", .separator = true});
   }
   if (bookmark.location.isNative() && !bookmark.location.isTrash()) {
@@ -698,6 +709,8 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
       m_pins.remove(bookmark.location);
     } else if (action == 7 && bookmark.location == luciole::Location::trash()) {
       m_page.dispatchAction(Action::EmptyTrash);
+    } else if (action == 9 && bookmark.location == luciole::Location::trash()) {
+      m_preferences.submit({{luciole::BrowserPreference::ShowTrash, false}});
     } else if (action == 6) {
       m_renamer.openPlaceRename(bookmark);
     } else if (action == 8) {
@@ -724,6 +737,40 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
       m_properties.show({std::move(entry)}, true);
     }
   });
+  if (iconColorRow) {
+    m_submenus.attach(*iconColorRow, 12, [this, bookmark] {
+      std::vector<ContextMenuControlEntry> colorEntries;
+      colorEntries.push_back(
+          {.id = 0,
+           .label = i18n::tr("common.default"),
+           .checkmark = true,
+           .toggleState = bookmark.iconColor.empty() ? 1 : 0}
+      );
+      for (std::size_t i = 0; i < luciole::kPlaceColorPresets.size(); ++i) {
+        const auto& preset = luciole::kPlaceColorPresets[i];
+        colorEntries.push_back(
+            {.id = static_cast<std::int32_t>(i + 1),
+             .label = i18n::tr(preset.labelKey),
+             .checkmark = true,
+             .toggleState = bookmark.iconColor == preset.hex ? 1 : 0,
+             .indicatorColor = fixedColorSpec(hex(preset.hex))}
+        );
+      }
+      m_submenus.show(
+          std::move(colorEntries),
+          [this, bookmark](int colorAction) {
+            std::string chosen;
+            if (colorAction > 0 && static_cast<std::size_t>(colorAction - 1) < luciole::kPlaceColorPresets.size()) {
+              chosen = luciole::kPlaceColorPresets[static_cast<std::size_t>(colorAction - 1)].hex;
+            }
+            if (!m_pins.setIconColor(bookmark, chosen)) {
+              m_page.actionError(i18n::tr("rename.icon.save-failed"));
+            }
+          },
+          180.0F
+      );
+    });
+  }
   if (bookmark.location == luciole::Location::trash() && m_menu) {
     const auto generation = m_page.activePopup().generation();
     const std::weak_ptr<int> lifetime = m_lifetime;

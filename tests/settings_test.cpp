@@ -1150,7 +1150,7 @@ namespace {
         && order[2] == ToolbarItem::Back
         && order[3] == ToolbarItem::Sidebar
         && order[4] == ToolbarItem::Forward
-        && order[11] == ToolbarItem::Operations
+        && order[11] == ToolbarItem::Location
         && luciole::validToolbarOrder(order)
     );
     auto swapped = luciole::kDefaultToolbarOrder;
@@ -1591,6 +1591,32 @@ namespace {
       const std::array invalid{luciole::OverrideEdit{preference, -1}};
       TEST_CHECK(config.saveOverrides(invalid) == luciole::AtomicWriteState::NotCommitted);
     }
+    const std::array folderOff{luciole::OverrideEdit{P::FolderThumbnails, false}};
+    TEST_CHECK(config.saveOverrides(folderOff) == luciole::AtomicWriteState::Durable);
+    TEST_CHECK(config.reload() && !config.settings().browser.thumbnails.folderThumbnails);
+    const std::array folderReset{luciole::OverrideEdit{P::FolderThumbnails, std::nullopt}};
+    TEST_CHECK(config.saveOverrides(folderReset) == luciole::AtomicWriteState::Durable);
+    TEST_CHECK(config.reload() && config.settings().browser.thumbnails.folderThumbnails);
+  }
+
+  void testPersonalizationDefaults() {
+    using P = luciole::BrowserPreference;
+    Fixture fixture;
+    const auto loaded = luciole::loadSettings(fixture.paths());
+    TEST_CHECK(loaded.has_value());
+    TEST_CHECK(loaded->browser.rememberFolderViews);
+    TEST_CHECK(!loaded->browser.useSSD);
+    TEST_CHECK(loaded->browser.thumbnails.folderThumbnails);
+    TEST_CHECK(loaded->browser.alignTabsToLocation);
+    TEST_CHECK(loaded->browser.showTrash);
+    luciole::ConfigService config(fixture.paths());
+    TEST_CHECK(config.reload());
+    const std::array edits{
+        luciole::OverrideEdit{P::ShowTrash, false},
+        luciole::OverrideEdit{P::AlignTabsToLocation, false}
+    };
+    TEST_CHECK(config.saveOverrides(edits) == luciole::AtomicWriteState::Durable);
+    TEST_CHECK(config.reload() && !config.settings().browser.showTrash && !config.settings().browser.alignTabsToLocation);
   }
 
   void testOverrideSaving() {
@@ -2084,6 +2110,7 @@ int main() {
     testDetailsColumnWidths();
     testInteractionModes();
     testThumbnailSettings();
+    testPersonalizationDefaults();
     testKeybinds();
     testFolderAndClipboardKeybinds();
     testShortcutDefaultsYieldToSavedBindings();

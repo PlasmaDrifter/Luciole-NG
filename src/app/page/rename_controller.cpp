@@ -1065,10 +1065,11 @@ void RenameController::openPlaceIconPicker(const luciole::Bookmark& bookmark) {
   });
   picker->setTitle(i18n::tr("rename.icon.title"));
   picker->setInitialGlyph(initialGlyph);
+  picker->setInitialColor(found->iconColor);
   auto* control = picker.get();
   picker->setOnCancel([this] { m_page.dismissPopup(); });
-  picker->setOnApply([this](const GlyphPickerResult& result) { submitPlaceIcon(result.name); });
-  picker->setOnReset([this] { submitPlaceIcon({}); });
+  picker->setOnApply([this](const GlyphPickerResult& result) { submitPlaceIcon(result.name, result.color); });
+  picker->setOnReset([this] { submitPlaceIcon({}, {}); });
   picker->setPopupContext(&m_page.dialogDropdown());
   m_page.showDialog(std::move(picker), DialogWidth::Large);
   if (m_page.popupSurface() != nullptr) {
@@ -1076,6 +1077,7 @@ void RenameController::openPlaceIconPicker(const luciole::Bookmark& bookmark) {
       m_placeIconPicker = nullptr;
       m_placeIconTarget.reset();
       m_pendingPlaceIcon.reset();
+      m_pendingPlaceColor.reset();
       if (m_page.visible()) {
         m_page.restorePlaceFocus(location);
       }
@@ -1086,18 +1088,20 @@ void RenameController::openPlaceIconPicker(const luciole::Bookmark& bookmark) {
   }
 }
 
-void RenameController::submitPlaceIcon(std::string iconName) {
+void RenameController::submitPlaceIcon(std::string iconName, std::string iconColor) {
   if (m_placeIconPicker == nullptr || !m_placeIconTarget) {
     return;
   }
-  if (m_placeIconTarget->iconName == iconName) {
+  if (m_placeIconTarget->iconName == iconName && m_placeIconTarget->iconColor == iconColor) {
     m_page.dismissPopup();
     return;
   }
   m_pendingPlaceIcon = std::move(iconName);
+  m_pendingPlaceColor = std::move(iconColor);
   m_placeIconPicker->setEnabled(false);
-  if (!m_pins.setIcon(*m_placeIconTarget, *m_pendingPlaceIcon)) {
+  if (!m_pins.setIconAppearance(*m_placeIconTarget, *m_pendingPlaceIcon, *m_pendingPlaceColor)) {
     m_pendingPlaceIcon.reset();
+    m_pendingPlaceColor.reset();
     m_placeIconPicker->setEnabled(true);
     const bool targetExists = !m_pins.busy() && refreshPlaceIconTarget();
     const std::string error = m_pins.busy() ? i18n::tr("rename.place.saving")
@@ -1162,10 +1166,12 @@ void RenameController::syncPlaceEditors() {
       }
       m_pendingPlaceLabel.reset();
     }
-    if (m_placeIconPicker != nullptr && m_pendingPlaceIcon && m_placeIconTarget) {
+    if (m_placeIconPicker != nullptr && m_pendingPlaceIcon && m_pendingPlaceColor && m_placeIconTarget) {
       const auto found =
           std::ranges::find(m_pins.bookmarks(), m_placeIconTarget->location, &luciole::Bookmark::location);
-      if (found != m_pins.bookmarks().end() && found->iconName == *m_pendingPlaceIcon) {
+      if (found != m_pins.bookmarks().end()
+          && found->iconName == *m_pendingPlaceIcon
+          && found->iconColor == *m_pendingPlaceColor) {
         m_page.dismissPopup();
       } else {
         const bool targetExists = refreshPlaceIconTarget();
@@ -1177,6 +1183,7 @@ void RenameController::syncPlaceEditors() {
         m_page.actionError(error);
       }
       m_pendingPlaceIcon.reset();
+      m_pendingPlaceColor.reset();
     }
   }
 }

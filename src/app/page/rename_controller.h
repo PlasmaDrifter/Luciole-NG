@@ -112,7 +112,7 @@ private:
   void ensureTargetVisible();
   void syncFileRename(OperationJob& job);
   void submitPlaceRename(std::string label);
-  void submitPlaceIcon(std::string iconName);
+  void submitPlaceIcon(std::string iconName, std::string iconColor);
   bool refreshPlaceIconTarget();
 
   PageContext& m_page;
@@ -145,5 +145,6 @@ private:
   std::optional<std::string> m_pendingPlaceLabel;
   std::optional<luciole::Bookmark> m_placeIconTarget;
   std::optional<std::string> m_pendingPlaceIcon;
+  std::optional<std::string> m_pendingPlaceColor;
   NameDialog* m_headingEditor = nullptr;
 };

@@ -69,9 +69,9 @@ namespace {
     const auto deepLocation = Location::fromPath(deepNative);
     TEST_CHECK(deepLocation.uri().size() > 8192);
     const std::vector<Bookmark> bookmarks{
-        {.label = "Work \"files\"", .location = local, .iconName = "folder"},
-        {.label = "共享", .location = remote, .iconName = {}},
-        {.label = "Deep native path", .location = deepLocation, .iconName = {}}
+        {.label = "Work \"files\"", .location = local, .iconName = "folder", .iconColor = "#4c9be8"},
+        {.label = "共享", .location = remote, .iconName = {}, .iconColor = {}},
+        {.label = "Deep native path", .location = deepLocation, .iconName = {}, .iconColor = {}}
     };
     TEST_CHECK(store.saveBookmarks(bookmarks) == AtomicWriteState::Durable);
     std::vector<SavedWindow> windows{window("/tmp/second-tab"), window("/tmp/other-window")};
@@ -97,9 +97,15 @@ namespace {
     StateStore first(fixture.path());
     StateStore second(fixture.path());
     TEST_CHECK(first.load() && second.load());
-    const std::vector<Bookmark> a{{.label = "A", .location = Location::fromPath("/tmp/a"), .iconName = {}}};
-    const std::vector<Bookmark> b{{.label = "B", .location = Location::fromPath("/tmp/b"), .iconName = {}}};
-    const std::vector<Bookmark> c{{.label = "C", .location = Location::fromPath("/tmp/c"), .iconName = {}}};
+    const std::vector<Bookmark> a{
+        {.label = "A", .location = Location::fromPath("/tmp/a"), .iconName = {}, .iconColor = {}}
+    };
+    const std::vector<Bookmark> b{
+        {.label = "B", .location = Location::fromPath("/tmp/b"), .iconName = {}, .iconColor = {}}
+    };
+    const std::vector<Bookmark> c{
+        {.label = "C", .location = Location::fromPath("/tmp/c"), .iconName = {}, .iconColor = {}}
+    };
     TEST_CHECK(first.saveBookmarks(a) == AtomicWriteState::Durable);
     TEST_CHECK(
         second.saveWindows({window("/tmp/session-one")}) == AtomicWriteState::Durable && second.state().bookmarks == a
@@ -146,7 +152,9 @@ namespace {
     TEST_CHECK(stale.load() && !stale.state().placesCustomized);
     TEST_CHECK(first.saveBookmarks({}) == AtomicWriteState::Durable);
     TEST_CHECK(
-        stale.saveBookmarks({{.label = "Stale", .location = Location::fromPath("/tmp/stale"), .iconName = {}}})
+        stale.saveBookmarks(
+            {{.label = "Stale", .location = Location::fromPath("/tmp/stale"), .iconName = {}, .iconColor = {}}}
+        )
         == AtomicWriteState::NotCommitted
     );
     TEST_CHECK(stale.saveWindows({window("/tmp/updated")}) == AtomicWriteState::Durable);
@@ -171,6 +179,7 @@ namespace {
              "schema_version = 1\nplaces_customized = true",
              "schema_version = 1\nbookmarks = [{label = 'x', uri = '/relative'}]",
              "schema_version = 1\nbookmarks = [{label = '', uri = 'file:///tmp'}]",
+             "schema_version = 1\nbookmarks = [{label = 'x', uri = 'file:///tmp', icon_color = 'red'}]",
              "schema_version = 1\nbookmarks = [{label = 'x', uri = 'file:///tmp', extra = true}]",
              "schema_version = 1\nwindows = [{active_tab = 0, tabs = []}]",
              "schema_version = 1\nwindows = [{active_tab = -1, tabs = []}]",
@@ -202,7 +211,9 @@ namespace {
     for (const std::string uri :
          {"sftp://alice:super-secret@example.test/path", "sftp://alice;token=super-secret@example.test/path",
           "https://example.test/path?token=super-secret", "https://example.test/path#super-secret"}) {
-      const std::vector<Bookmark> bookmarks{{.label = "Remote", .location = Location::fromUri(uri), .iconName = {}}};
+      const std::vector<Bookmark> bookmarks{
+          {.label = "Remote", .location = Location::fromUri(uri), .iconName = {}, .iconColor = {}}
+      };
       TEST_CHECK(store.saveBookmarks(bookmarks) == AtomicWriteState::NotCommitted && read(fixture.path()) == original);
       for (const auto& issue : store.issues()) {
         TEST_CHECK(!issue.format().contains("super-secret"));
@@ -214,14 +225,16 @@ namespace {
     const auto local = Location::fromPath("/tmp/repeated");
     TEST_CHECK(
         store.saveBookmarks(
-            {{.label = "one", .location = local, .iconName = {}}, {.label = "two", .location = local, .iconName = {}}}
+            {{.label = "one", .location = local, .iconName = {}, .iconColor = {}},
+             {.label = "two", .location = local, .iconName = {}, .iconColor = {}}}
         )
         == AtomicWriteState::NotCommitted
     );
     for (const auto& label :
          {std::string(257, 'x'), std::string("line\nbreak"), std::string(1, static_cast<char>(0xFF))}) {
       TEST_CHECK(
-          store.saveBookmarks({{.label = label, .location = local, .iconName = {}}}) == AtomicWriteState::NotCommitted
+          store.saveBookmarks({{.label = label, .location = local, .iconName = {}, .iconColor = {}}})
+          == AtomicWriteState::NotCommitted
       );
     }
     TEST_CHECK(
@@ -240,7 +253,7 @@ namespace {
     const auto original = read(fixture.path());
     TEST_CHECK(::chmod(fixture.path().c_str(), 0444) == 0 && store.load());
     TEST_CHECK(
-        store.saveBookmarks({{.label = "x", .location = Location::fromPath("/tmp/x"), .iconName = {}}})
+        store.saveBookmarks({{.label = "x", .location = Location::fromPath("/tmp/x"), .iconName = {}, .iconColor = {}}})
         == AtomicWriteState::NotCommitted
     );
     struct stat info{};
@@ -281,9 +294,9 @@ namespace {
   void testPlaceSeparators() {
     Fixture fixture;
     const std::vector<Bookmark> bookmarks{
-        {.label = "a", .location = Location::fromPath("/tmp/a"), .iconName = {}},
-        {.label = "b", .location = Location::fromPath("/tmp/b"), .iconName = {}},
-        {.label = "c", .location = Location::fromPath("/tmp/c"), .iconName = {}}
+        {.label = "a", .location = Location::fromPath("/tmp/a"), .iconName = {}, .iconColor = {}},
+        {.label = "b", .location = Location::fromPath("/tmp/b"), .iconName = {}, .iconColor = {}},
+        {.label = "c", .location = Location::fromPath("/tmp/c"), .iconName = {}, .iconColor = {}}
     };
     StateStore store(fixture.path());
     TEST_CHECK(store.load());
@@ -309,9 +322,9 @@ namespace {
   void testPlaceSeparatorHeadings() {
     Fixture fixture;
     const std::vector<Bookmark> bookmarks{
-        {.label = "a", .location = Location::fromPath("/tmp/a"), .iconName = {}},
-        {.label = "b", .location = Location::fromPath("/tmp/b"), .iconName = {}},
-        {.label = "c", .location = Location::fromPath("/tmp/c"), .iconName = {}}
+        {.label = "a", .location = Location::fromPath("/tmp/a"), .iconName = {}, .iconColor = {}},
+        {.label = "b", .location = Location::fromPath("/tmp/b"), .iconName = {}, .iconColor = {}},
+        {.label = "c", .location = Location::fromPath("/tmp/c"), .iconName = {}, .iconColor = {}}
     };
     StateStore store(fixture.path());
     TEST_CHECK(store.load());

@@ -26,6 +26,7 @@ namespace luciole {
     float withinRow = 0;
     std::optional<EntryId> first = std::nullopt;
     bool grouped = false;
+    int listIconSize = 0;
   };
 
   class BrowserController {
@@ -50,7 +51,7 @@ namespace luciole {
     // runs in the background; a newer typed location or any navigation before it finishes drops it.
     bool openTypedText(const std::string& text, std::function<void(const Location&)> revealFile);
     void setCaptureViewport(std::function<BrowseViewport()> callback);
-    void setViewDefaults(ViewMode mode, int iconSize);
+    void setViewDefaults(ViewMode mode, int iconSize, int listIconSize = 0);
     // The view mode of folders without their own; the current folder keeps its own mode if it has one.
     void setDefaultViewMode(ViewMode mode) {
       m_defaults.mode = mode;
@@ -83,7 +84,26 @@ namespace luciole {
       m_defaults.iconSize = size;
       m_restoring = false;
       m_restoredViewport.reset();
+      if (const auto view = folderView(); !view || !view->gridIconSize) {
+        m_viewport.iconSize = size;
+        if (!m_history.empty()) {
+          m_history[m_historyIndex].viewport.iconSize = size;
+        }
+      }
     }
+    void setDefaultListIconSize(int size) {
+      m_defaults.listIconSize = size;
+      m_restoring = false;
+      m_restoredViewport.reset();
+      if (const auto view = folderView(); !view || !view->listIconSize) {
+        m_viewport.listIconSize = size;
+        if (!m_history.empty()) {
+          m_history[m_historyIndex].viewport.listIconSize = size;
+        }
+      }
+    }
+    int defaultIconSize() const { return m_defaults.iconSize; }
+    int defaultListIconSize() const { return m_defaults.listIconSize; }
     const BrowseViewport& viewport() const { return m_viewport; }
     std::uint64_t visitSerial() const { return m_visitSerial; }
     [[nodiscard]] std::optional<BrowseViewport> takeRestoredViewport();

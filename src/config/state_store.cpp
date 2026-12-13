@@ -5,6 +5,7 @@
 #include "i18n/i18n.h"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <format>
 #include <glib.h>
@@ -61,6 +62,9 @@ namespace {
       const auto key = std::format("bookmarks[{}]", i);
       if (const auto error = luciole::bookmarkLabelProblem(bookmark.label)) {
         add(key + ".label", *error);
+      }
+      if (const auto error = luciole::bookmarkIconColorProblem(bookmark.iconColor)) {
+        add(key + ".icon_color", *error);
       }
       location(bookmark.location, key + ".uri");
       if (!uris.insert(bookmark.location.uri()).second) {
@@ -215,16 +219,25 @@ namespace {
           decoder.issue(*bookmarks->get(i), key, "expected a bookmark table");
           continue;
         }
-        decoder.unknownKeys(*bookmark, key + ".", {"label", "uri", "icon"}, "unknown state field");
+        decoder.unknownKeys(*bookmark, key + ".", {"label", "uri", "icon", "icon_color"}, "unknown state field");
         auto label = decoder.text(*bookmark, "label", key + ".label");
         auto location = decoder.location(*bookmark, "uri", key + ".uri");
         auto icon =
             bookmark->contains("icon") ? decoder.text(*bookmark, "icon", key + ".icon") : std::optional<std::string>{};
+        auto iconColor = bookmark->contains("icon_color") ? decoder.text(*bookmark, "icon_color", key + ".icon_color")
+                                                          : std::optional<std::string>{};
+        if (iconColor) {
+          if (const auto error = luciole::bookmarkIconColorProblem(*iconColor)) {
+            decoder.issue(*bookmark->get("icon_color"), key + ".icon_color", *error);
+            iconColor.reset();
+          }
+        }
         if (label && location) {
           state.bookmarks.push_back(
               {.label = std::move(*label),
                .location = std::move(*location),
-               .iconName = icon ? std::move(*icon) : std::string{}}
+               .iconName = icon ? std::move(*icon) : std::string{},
+               .iconColor = iconColor ? std::move(*iconColor) : std::string{}}
           );
         }
       }
@@ -295,6 +308,9 @@ namespace {
       toml::table row{{"label", bookmark.label}, {"uri", bookmark.location.uri()}};
       if (!bookmark.iconName.empty()) {
         row.insert("icon", bookmark.iconName);
+      }
+      if (!bookmark.iconColor.empty()) {
+        row.insert("icon_color", bookmark.iconColor);
       }
       bookmarks.push_back(std::move(row));
     }
@@ -384,6 +400,19 @@ namespace {
 } // namespace
 
 std::optional<std::string> luciole::bookmarkLabelProblem(std::string_view label) { return textProblem(label, false); }
+
+std::optional<std::string> luciole::bookmarkIconColorProblem(std::string_view color) {
+  if (color.empty()) {
+    return std::nullopt;
+  }
+  const bool valid = color.size() == 7
+      && color.front() == '#'
+      && std::ranges::all_of(color.substr(1), [](unsigned char c) { return std::isxdigit(c) != 0; });
+  if (!valid) {
+    return "expected a '#rrggbb' hex color";
+  }
+  return std::nullopt;
+}
 
 std::optional<std::string> luciole::separatorHeadingProblem(std::string_view heading) {
   if (auto problem = textProblem(heading, true)) {

@@ -15,7 +15,8 @@ namespace luciole {
     ~SidebarTreeView() override;
     // Pins first, then mounted drives; only pins take part in reordering.
     void setRoots(
-        const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool trashFull
+        const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool showTrash,
+        bool trashFull
     );
     void sync(std::optional<Location> current, bool showHidden);
     void prepare();
@@ -55,7 +56,9 @@ namespace luciole {
     std::optional<Location> m_current;
     std::map<std::string, EntryId> m_rootIds;
     std::map<EntryId, std::size_t> m_pinIndices;
+    std::map<EntryId, Bookmark> m_pinBookmarks;
     std::map<EntryId, std::string> m_glyphs;
+    std::map<EntryId, std::string> m_iconColors;
     EntryId m_nextRoot = 1;
     std::size_t m_pinCount = 0;
     bool m_dirty = true, m_reveal = false;

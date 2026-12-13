@@ -65,7 +65,7 @@ void AboutController::open() {
         )
     );
   };
-  centered("Luciole", Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold);
+  centered("Luciole-NG", Style::fontSizeHeader, ColorRole::OnSurface, FontWeight::SemiBold);
   centered(i18n::tr("about.info.tagline"), Style::fontSizeBody, ColorRole::OnSurfaceVariant);
   centered(
       i18n::tr("about.info.version", "version", LUCIOLE_VERSION), Style::fontSizeBody, ColorRole::Primary,
@@ -93,8 +93,8 @@ void AboutController::open() {
       ui::row(
           {.justify = FlexJustify::Center, .gap = Style::spaceSm, .paddingV = Style::spaceSm},
           linkButton(i18n::tr("about.link.website"), "world", "https://noctalia.dev"),
-          linkButton(i18n::tr("about.link.source-code"), "brand-github", "https://github.com/noctalia-dev/luciole"),
-          linkButton(i18n::tr("about.link.report-issue"), "bug", "https://github.com/noctalia-dev/luciole/issues"),
+          linkButton(i18n::tr("about.link.source-code"), "brand-github", "https://github.com/PlasmaDrifter/Luciole-NG"),
+          linkButton(i18n::tr("about.link.report-issue"), "bug", "https://github.com/PlasmaDrifter/Luciole-NG/issues"),
           linkButton("Discord", "brand-discord", "https://discord.noctalia.dev") // check-i18n:ignore-line
       )
   );

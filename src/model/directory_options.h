@@ -266,12 +266,14 @@ namespace luciole {
     bool operator==(const SortOptions&) const = default;
   };
 
-  // A folder's own sort and view mode; an unset field follows the global default. The mode is List or Grid:
-  // column view is a window-wide mode.
+  // A folder's own sort, view mode and icon sizes; an unset field follows the global default. The mode is List or
+  // Grid: column view is a window-wide mode.
   struct FolderView {
     std::optional<SortOptions> sort;
     std::optional<ViewMode> mode;
-    bool empty() const { return !sort && !mode; }
+    std::optional<int> gridIconSize;
+    std::optional<int> listIconSize;
+    bool empty() const { return !sort && !mode && !gridIconSize && !listIconSize; }
     bool operator==(const FolderView&) const = default;
   };
 

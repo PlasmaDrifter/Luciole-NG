@@ -9,6 +9,7 @@
 
 namespace luciole {
   std::optional<std::string> bookmarkLabelProblem(std::string_view label);
+  std::optional<std::string> bookmarkIconColorProblem(std::string_view color);
   // The same rules for a Places separator heading, worded for headings, and it must show something: text made only
   // of spaces, Unicode ones included, is refused rather than drawn as an empty heading.
   std::optional<std::string> separatorHeadingProblem(std::string_view heading);
@@ -19,6 +20,7 @@ namespace luciole {
     Location location;
     // Private Luciole override; the GTK bookmark format has no icon field.
     std::string iconName;
+    std::string iconColor;
     bool operator==(const Bookmark&) const = default;
   };
 

@@ -5,6 +5,7 @@
 #include "fs/gio_ptr.h"
 #include "fs/native_listing.h"
 #include "fs/posix_fd.h"
+#include "thumbnails/folder_thumbnail.h"
 #include "thumbnails/installed_thumbnailers.h"
 #include "thumbnails/thumbnail_codec.h"
 #include "thumbnails/thumbnail_provider.h"
@@ -66,7 +67,7 @@ namespace {
     luciole::FileIconImage image{
         .pixels = {}, .path = {}, .symbolic = false, .ready = true, .sourceKey = {}, .revision = {}
     };
-    std::optional<luciole::ThumbnailCacheWrite> write;
+    std::vector<luciole::ThumbnailCacheWrite> writes;
     bool decodeNeeded = false;
   };
   bool hasTransparency(const LoadedImageFile& pixels) {
@@ -87,9 +88,80 @@ namespace {
       const luciole::DirectoryEntry& source, int side, const luciole::ThumbnailOptions& options,
       const luciole::ThumbnailService::NetworkFilesystemCheck& networkFilesystem, GCancellable* cancel, bool generate,
       luciole::ThumbnailPurpose purpose, const luciole::InstalledThumbnailers& thumbnailers
+  );
+
+  LoadResult loadFolder(
+      const luciole::DirectoryEntry& source, int side, const luciole::ThumbnailOptions& options,
+      const luciole::ThumbnailService::NetworkFilesystemCheck& networkFilesystem, GCancellable* cancel, bool generate,
+      const luciole::InstalledThumbnailers& thumbnailers
   ) {
     using namespace luciole;
     LoadResult result;
+    const auto native = source.location().nativePath();
+    if (!native || !options.folderThumbnails || options.policy == ThumbnailPolicy::Never || g_cancellable_is_cancelled(cancel)) {
+      return result;
+    }
+    struct stat dirStat{};
+    if (::lstat(native->c_str(), &dirStat) != 0 || !S_ISDIR(dirStat.st_mode)) {
+      return result;
+    }
+    const auto candidates =
+        discoverFolderCandidates(*native, networkFilesystem, options.policy, thumbnailers, cancel);
+    if (candidates.empty()) {
+      logDebug("[thumbnail] folder has no candidates: {}", *native);
+      return result;
+    }
+    const int tileSide = std::max(128, ThumbnailStore::sizeClass(side / 2));
+    std::vector<LoadedImageFile> tiles;
+    tiles.reserve(4);
+    for (const auto& candidate : candidates) {
+      if (tiles.size() >= 4 || g_cancellable_is_cancelled(cancel)) {
+        break;
+      }
+      const auto entry = statFolderCandidate(candidate, cancel);
+      if (!entry) {
+        continue;
+      }
+      auto child = load(
+          *entry, tileSide, options, networkFilesystem, cancel, generate, ThumbnailPurpose::Thumbnail, thumbnailers
+      );
+      if (!generate && child.decodeNeeded) {
+        result.decodeNeeded = true;
+        result.writes.clear();
+        return result;
+      }
+      for (auto& write : child.writes) {
+        result.writes.push_back(std::move(write));
+      }
+      if (child.image.pixels && child.image.pixels->width > 0 && child.image.pixels->height > 0) {
+        tiles.push_back(*child.image.pixels);
+      }
+    }
+    if (tiles.empty() || g_cancellable_is_cancelled(cancel)) {
+      return result;
+    }
+    const int collageW = std::max(32, static_cast<int>(std::lround(static_cast<double>(side) * 0.72)));
+    const int collageH = std::max(24, static_cast<int>(std::lround(static_cast<double>(side) * 0.52)));
+    auto collage = composeFolderCollage(tiles, collageW, collageH);
+    if (collage.width > 0 && collage.height > 0 && !g_cancellable_is_cancelled(cancel)) {
+      result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(collage));
+    }
+    return result;
+  }
+
+  LoadResult load(
+      const luciole::DirectoryEntry& source, int side, const luciole::ThumbnailOptions& options,
+      const luciole::ThumbnailService::NetworkFilesystemCheck& networkFilesystem, GCancellable* cancel, bool generate,
+      luciole::ThumbnailPurpose purpose, const luciole::InstalledThumbnailers& thumbnailers
+  ) {
+    using namespace luciole;
+    if (source.type == FileType::Directory) {
+      return loadFolder(source, side, options, networkFilesystem, cancel, generate, thumbnailers);
+    }
+    LoadResult result;
+    if (!source.contentType) {
+      return result;
+    }
     const auto& mime = *source.contentType;
     const bool builtin = hasBuiltinProvider(mime);
     if (!builtin && !thumbnailers.contains(mime)) {
@@ -213,7 +285,7 @@ namespace {
       if (mime.starts_with("video/")) {
         cached.text["X-Luciole::VideoVersion"] = kVideoThumbnailVersion;
       }
-      result.write.emplace(ThumbnailCacheWrite{std::move(cached), side});
+      result.writes.push_back(ThumbnailCacheWrite{std::move(cached), side});
     }
     result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(*decoded));
     return result;
@@ -559,8 +631,8 @@ struct luciole::ThumbnailService::State : std::enable_shared_from_this<State> {
               item.bytes = bytes;
               item.failed = !item.image->pixels;
               item.retry = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-              if (loaded->loaded.write) {
-                owner->queueWrite(std::move(*loaded->loaded.write));
+              for (auto& write : loaded->loaded.writes) {
+                owner->queueWrite(std::move(write));
               }
               if (!loaded->error.empty()) {
                 owner->error = loaded->error;
@@ -593,7 +665,9 @@ struct luciole::ThumbnailService::State : std::enable_shared_from_this<State> {
             request.purpose, *request.thumbnailers
         );
         auto& image = result->loaded.image;
-        if (request.purpose == ThumbnailPurpose::Thumbnail && image.pixels) {
+        if (request.purpose == ThumbnailPurpose::Thumbnail
+            && request.source.type != FileType::Directory
+            && image.pixels) {
           image.hasTransparency = hasTransparency(*image.pixels);
         }
       } catch (const std::exception& error) {
@@ -658,18 +732,25 @@ luciole::ThumbnailService::request(const DirectoryEntry& source, int pixels, boo
   const auto& mime = source.contentType;
   const auto location = source.location();
   const auto policy = purpose == ThumbnailPurpose::Preview ? ThumbnailPolicy::All : state.options.policy;
+  const bool regularThumb = source.type == luciole::FileType::Regular
+      && mime
+      && (!state.thumbnailers || hasBuiltinProvider(*mime) || state.thumbnailers->contains(*mime));
+  const bool folderThumb = state.options.folderThumbnails
+      && purpose == ThumbnailPurpose::Thumbnail
+      && source.type == luciole::FileType::Directory
+      && location.nativePath().has_value();
   if (policy == ThumbnailPolicy::Never
       || state.clearing
-      || !mime
-      || (state.thumbnailers && !hasBuiltinProvider(*mime) && !state.thumbnailers->contains(*mime))
-      || source.type != luciole::FileType::Regular
+      || (!regularThumb && !folderThumb)
       || source.symlink
       || !source.modifiedSeconds
       || privateUri(location.uri())
       || (policy == ThumbnailPolicy::Local && !location.nativePath())) {
     return {};
   }
-  const int side = pixelSizeClass(pixels, mime->starts_with("image/") ? purpose : ThumbnailPurpose::Thumbnail);
+  const int side = pixelSizeClass(
+      pixels, regularThumb && mime->starts_with("image/") ? purpose : ThumbnailPurpose::Thumbnail
+  );
   const auto key = cacheKey(source, side, purpose);
   auto found = state.cache.find(key);
   if (found != state.cache.end() && found->second.failed && std::chrono::steady_clock::now() >= found->second.retry) {
@@ -714,7 +795,7 @@ bool luciole::ThumbnailService::touch(const std::shared_ptr<const FileIconImage>
   return true;
 }
 std::shared_ptr<const luciole::FileIconImage> luciole::ThumbnailService::prepared(const DirectoryEntry& source) {
-  if (m_state->clearing || m_state->options.policy == ThumbnailPolicy::Never) {
+  if (m_state->clearing || m_state->options.policy == ThumbnailPolicy::Never || source.type != FileType::Regular) {
     return {};
   }
   for (const int side : {kMaxPreviewImageSide, 1024, 512, 256, 128}) {

@@ -141,6 +141,14 @@ void luciole::FolderViewService::setMode(const Location& location, ViewMode mode
   m_state->edit(location, [&](FolderView& view) { view.mode = mode; });
 }
 
+void luciole::FolderViewService::setGridIconSize(const Location& location, int size) {
+  m_state->edit(location, [&](FolderView& view) { view.gridIconSize = size; });
+}
+
+void luciole::FolderViewService::setListIconSize(const Location& location, int size) {
+  m_state->edit(location, [&](FolderView& view) { view.listIconSize = size; });
+}
+
 void luciole::FolderViewService::reset(const Location& location) {
   m_state->edit(location, [](FolderView& view) { view = {}; });
 }

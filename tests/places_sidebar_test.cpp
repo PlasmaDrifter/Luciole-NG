@@ -507,9 +507,14 @@ namespace {
     TEST_CHECK(!pins.contains(luciole::Location::recent()));
     // Without a Home pin, Recent leads Places.
     const luciole::Bookmark homePin{
-        .label = "Home", .location = luciole::Location::fromPath(g_get_home_dir()), .iconName = {}
+        .label = "Home",
+        .location = luciole::Location::fromPath(g_get_home_dir()),
+        .iconName = {},
+        .iconColor = {}
     };
-    const luciole::Bookmark otherPin{.label = "Other", .location = luciole::Location::fromPath("/srv"), .iconName = {}};
+    const luciole::Bookmark otherPin{
+        .label = "Other", .location = luciole::Location::fromPath("/srv"), .iconName = {}, .iconColor = {}
+    };
     TEST_CHECK(luciole::pinBeforeRecent({otherPin, homePin}) == 1);
     TEST_CHECK(!luciole::pinBeforeRecent({otherPin}));
     sidebar.setShowRecent(false);
@@ -521,6 +526,14 @@ namespace {
             {"Places", "Home", "Trash", "Drives", "File System", "Games", "Arch ISO", "Debian ISO", "Backup.zip"}
         )
     );
+    sidebar.setShowTrash(false);
+    TEST_CHECK(
+        sidebarLabels(sidebar)
+        == std::vector<std::string>(
+            {"Places", "Home", "Drives", "File System", "Games", "Arch ISO", "Debian ISO", "Backup.zip"}
+        )
+    );
+    sidebar.setShowTrash(true);
     sidebar.setShowNetwork(true);
 
     // No-op drive-changed does not trigger a rebuild; changing drive capability moves the row into Removable.

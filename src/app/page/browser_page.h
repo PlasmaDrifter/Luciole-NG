@@ -172,6 +172,7 @@ public:
   void windowVisibilityChanged(bool visible);
   bool completeLocationOnTab(std::uint32_t modifiers);
   bool locationSuggestionsContain(float x, float y) const;
+  float locationBarLeft() const { return m_locationBar.locationBarLeft(); }
   bool inlineRenameTab(bool reverse);
   void commitInlineRename();
   bool sidebarKey(const KeyboardEvent& event);

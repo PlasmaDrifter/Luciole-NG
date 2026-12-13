@@ -188,9 +188,10 @@ void luciole::BrowserController::setFileActivatedCallback(std::function<void(con
 void luciole::BrowserController::setCaptureViewport(std::function<BrowseViewport()> callback) {
   m_captureViewport = std::move(callback);
 }
-void luciole::BrowserController::setViewDefaults(ViewMode mode, int iconSize) {
+void luciole::BrowserController::setViewDefaults(ViewMode mode, int iconSize, int listIconSize) {
   m_defaults.mode = mode;
   m_defaults.iconSize = iconSize;
+  m_defaults.listIconSize = listIconSize;
 }
 void luciole::BrowserController::setDefaultSort(SortOptions sort) {
   m_defaultSort = sort;
@@ -214,8 +215,14 @@ void luciole::BrowserController::applyFolderView(bool viewMode) {
     return;
   }
   const auto mode = view && view->mode ? *view->mode : m_defaults.mode;
+  const int gridSize = view && view->gridIconSize ? *view->gridIconSize : m_defaults.iconSize;
+  const int listSize = view && view->listIconSize ? *view->listIconSize : m_defaults.listIconSize;
   m_viewport.mode = mode;
+  m_viewport.iconSize = gridSize;
+  m_viewport.listIconSize = listSize;
   m_history[m_historyIndex].viewport.mode = mode;
+  m_history[m_historyIndex].viewport.iconSize = gridSize;
+  m_history[m_historyIndex].viewport.listIconSize = listSize;
 }
 void luciole::BrowserController::reapplyFolderView() { applyFolderView(true); }
 const luciole::SortOptions& luciole::BrowserController::fallbackSort() const {

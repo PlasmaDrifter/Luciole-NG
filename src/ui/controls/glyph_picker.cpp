@@ -1,5 +1,6 @@
 #include "ui/controls/glyph_picker.h"
 
+#include "browser/places.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
 #include "render/text/glyph_registry.h"
@@ -205,14 +206,80 @@ GlyphPicker::GlyphPicker(std::function<void()> requestTooltipUpdate) {
       })
   );
 
+  auto colorRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceXs});
+  colorRow->addChild(
+      ui::label(
+          {.text = i18n::tr("actions.menu.icon-color"),
+           .fontSize = Style::fontSizeCaption,
+           .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}
+      )
+  );
+  Button* defaultBtn = nullptr;
+  colorRow->addChild(
+      ui::button(
+          {.out = &defaultBtn,
+           .text = i18n::tr("common.default"),
+           .controlHeight = 24.0F,
+           .variant = ButtonVariant::Outline,
+           .paddingH = Style::spaceSm,
+           .onClick =
+               [this] {
+                 m_selectedColor.clear();
+                 syncColorSwatches();
+                 syncSelection();
+               }}
+      )
+  );
+  m_colorSwatches.emplace_back(std::string{}, defaultBtn);
+  for (const auto& preset : luciole::kPlaceColorPresets) {
+    Button* swatchBtn = nullptr;
+    auto swatch = ui::button(
+        {.out = &swatchBtn,
+         .controlHeight = 24.0F,
+         .variant = ButtonVariant::Ghost,
+         .tooltip = i18n::tr(preset.labelKey),
+         .minWidth = 24.0F,
+         .maxWidth = 24.0F,
+         .padding = 0.0F,
+         .radius = 12.0F,
+         .onClick =
+             [this, color = std::string(preset.hex)] {
+               m_selectedColor = color;
+               syncColorSwatches();
+               syncSelection();
+             }}
+    );
+    swatchBtn->addChild(
+        ui::box(
+            {.fill = fixedColorSpec(hex(preset.hex)),
+             .radius = 7.0F,
+             .width = 14.0F,
+             .height = 14.0F}
+        )
+    );
+    m_colorSwatches.emplace_back(std::string(preset.hex), swatchBtn);
+    colorRow->addChild(std::move(swatch));
+  }
+  addChild(std::move(colorRow));
+
   addChild(
-      ui::label({
-          .out = &m_selectedName,
-          .text = i18n::tr("settings.glyph-picker.no-selection"),
-          .fontSize = Style::fontSizeCaption,
-          .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-          .maxLines = 1,
-      })
+      ui::row(
+          {.align = FlexAlign::Center, .gap = Style::spaceXs},
+          ui::glyph(
+              {.out = &m_selectedPreviewGlyph,
+               .glyph = "folder",
+               .glyphSize = 18.0F,
+               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+               .visible = false}
+          ),
+          ui::label({
+              .out = &m_selectedName,
+              .text = i18n::tr("settings.glyph-picker.no-selection"),
+              .fontSize = Style::fontSizeCaption,
+              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+              .maxLines = 1,
+          })
+      )
   );
 
   addChild(
@@ -267,6 +334,7 @@ GlyphPicker::GlyphPicker(std::function<void()> requestTooltipUpdate) {
   m_tooltip = tooltip.get();
   addChild(std::move(tooltip));
 
+  syncColorSwatches();
   syncSelection();
 }
 
@@ -288,6 +356,12 @@ void GlyphPicker::setInitialGlyph(std::optional<std::string> name) {
   m_pendingInitialGlyph = std::move(name);
   m_pendingInitialApplied = false;
   markLayoutDirty();
+}
+
+void GlyphPicker::setInitialColor(std::string color) {
+  m_selectedColor = std::move(color);
+  syncColorSwatches();
+  syncSelection();
 }
 
 InputArea* GlyphPicker::initialFocusArea() const noexcept {
@@ -349,7 +423,7 @@ std::optional<GlyphPickerResult> GlyphPicker::currentResult() const {
     return std::nullopt;
   }
   const auto& entry = m_adapter->entryAt(*idx);
-  return GlyphPickerResult{.name = entry.name};
+  return GlyphPickerResult{.name = entry.name, .color = m_selectedColor};
 }
 
 void GlyphPicker::doLayout(Renderer& renderer) {
@@ -395,10 +469,30 @@ void GlyphPicker::applyFilter(const std::string& filter) {
   m_grid->scrollView().setScrollOffset(0.0F);
 }
 
+void GlyphPicker::syncColorSwatches() {
+  for (const auto& [color, button] : m_colorSwatches) {
+    if (button != nullptr) {
+      button->setSelected(color == m_selectedColor);
+    }
+  }
+}
+
 void GlyphPicker::syncSelection() {
   const auto result = currentResult();
   if (m_applyButton != nullptr) {
     m_applyButton->setEnabled(m_enabled && result.has_value());
+  }
+  if (m_selectedPreviewGlyph != nullptr) {
+    const bool has = result.has_value();
+    m_selectedPreviewGlyph->setVisible(has);
+    if (has) {
+      m_selectedPreviewGlyph->setGlyph(result->name);
+      if (!m_selectedColor.empty() && !luciole::bookmarkIconColorProblem(m_selectedColor)) {
+        m_selectedPreviewGlyph->setColor(fixedColorSpec(hex(m_selectedColor)));
+      } else {
+        m_selectedPreviewGlyph->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
+      }
+    }
   }
   if (m_selectedName != nullptr) {
     m_selectedName->setText(result ? result->name : i18n::tr("settings.glyph-picker.no-selection"));

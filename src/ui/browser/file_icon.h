@@ -33,11 +33,13 @@ namespace luciole {
 
   private:
     void clearArtwork();
+    void clearCollage();
     void clearCheckerboard();
     void updateCheckerboard();
     SharedTextureCache::Lease
     acquireTexture(const PreparedTextureRequest& request, const std::shared_ptr<const LoadedImageFile>& pixels);
     void updateArtwork(const std::shared_ptr<const FileIconImage>& asset, bool sameItem);
+    void updateCollage(const std::shared_ptr<const FileIconImage>& asset, bool sameItem);
     void layoutCheckerboard(float left, float top, float width, float height, bool visible);
 
     FileIconCache& m_cache;
@@ -58,6 +60,7 @@ namespace luciole {
     SharedTextureCache::Lease m_checkerTexture;
     std::shared_ptr<const LoadedImageFile> m_checkerPixels;
     ImageNode* m_image = nullptr;
+    ImageNode* m_collage = nullptr;
     Flex* m_linkEmblem = nullptr;
     Flex* m_readOnlyEmblem = nullptr;
     Glyph* m_linkGlyph = nullptr;
@@ -65,6 +68,9 @@ namespace luciole {
     SharedTextureCache::Lease m_texture;
     SharedTextureCache::Lease m_pendingTexture;
     std::shared_ptr<const LoadedImageFile> m_requestedPixels;
+    SharedTextureCache::Lease m_collageTexture;
+    SharedTextureCache::Lease m_pendingCollageTexture;
+    std::shared_ptr<const LoadedImageFile> m_requestedCollagePixels;
     bool m_requestedCheckerboard = false;
     bool m_textureCheckerboard = false;
     bool m_textureSymbolic = false;

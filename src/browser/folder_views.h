@@ -24,6 +24,8 @@ namespace luciole {
     std::optional<FolderView> lookup(const Location& location) const;
     void setSort(const Location& location, SortOptions sort);
     void setMode(const Location& location, ViewMode mode);
+    void setGridIconSize(const Location& location, int size);
+    void setListIconSize(const Location& location, int size);
     void reset(const Location& location);
     bool busy() const;
     // The last load or save problem, or empty.

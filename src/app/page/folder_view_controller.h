@@ -31,6 +31,9 @@ public:
   // Saves `mode` as the current folder's. False when it changes the default instead: per-folder views are off, or
   // the change enters or leaves column view, which is window-wide.
   bool saveViewMode(luciole::ViewMode mode);
+  // Saves the current folder's grid or list icon size when per-folder views are on.
+  bool saveGridIconSize(int size);
+  bool saveListIconSize(int size);
   void reset(const luciole::Location& folder);
   // The service loaded, was switched on or off, or changed in any page: apply the current folder's settings again.
   void apply();

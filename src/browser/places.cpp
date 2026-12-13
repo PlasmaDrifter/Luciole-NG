@@ -57,7 +57,8 @@ std::vector<luciole::UserPlace> luciole::configuredUserPlaces() {
     auto location = Location::fromPath(home);
     seen.insert(location.uri());
     result.push_back(
-        {{.label = i18n::tr("sidebar.place.home"), .location = std::move(location), .iconName = {}}, "home"}
+        {{.label = i18n::tr("sidebar.place.home"), .location = std::move(location), .iconName = {}, .iconColor = {}},
+         "home"}
     );
   }
   for (const auto& special : specials) {
@@ -68,12 +69,14 @@ std::vector<luciole::UserPlace> luciole::configuredUserPlaces() {
     auto location = Location::fromPath(path);
     if (seen.insert(location.uri()).second) {
       result.push_back(
-          {{.label = i18n::tr(special.labelKey), .location = std::move(location), .iconName = {}}, special.glyph}
+          {{.label = i18n::tr(special.labelKey), .location = std::move(location), .iconName = {}, .iconColor = {}},
+           special.glyph}
       );
     }
   }
   result.push_back(
-      {{.label = i18n::tr("sidebar.place.trash"), .location = Location::trash(), .iconName = {}}, "trash"}
+      {{.label = i18n::tr("sidebar.place.trash"), .location = Location::trash(), .iconName = {}, .iconColor = {}},
+       "trash"}
   );
   return result;
 }
@@ -218,7 +221,7 @@ struct luciole::PinService::State : std::enable_shared_from_this<State> {
       result = std::move(initial);
     }
     if (std::ranges::none_of(result, [](const auto& pin) { return pin.location == Location::trash(); })) {
-      result.push_back({i18n::tr("sidebar.place.trash"), Location::trash(), {}});
+      result.push_back({i18n::tr("sidebar.place.trash"), Location::trash(), {}, {}});
     }
     return result;
   }
@@ -233,6 +236,7 @@ struct luciole::PinService::State : std::enable_shared_from_this<State> {
         if (const auto previous = std::ranges::find(local, pin.location, &Bookmark::location);
             previous != local.end()) {
           bookmark.iconName = previous->iconName;
+          bookmark.iconColor = previous->iconColor;
         }
       }
     }
@@ -245,6 +249,7 @@ struct luciole::PinService::State : std::enable_shared_from_this<State> {
         const auto external = std::ranges::find(shared, pin.location, &Bookmark::location);
         auto merged = external != shared.end() && !pin.location.isTrash() ? *external : pin;
         merged.iconName = pin.iconName;
+        merged.iconColor = pin.iconColor;
         result.push_back(std::move(merged));
       } else if (next != custom.end()) {
         result.push_back(*next++);
@@ -629,6 +634,7 @@ bool luciole::PinService::add(std::vector<Bookmark> bookmarks, std::size_t befor
     if (existing != current.end()) {
       bookmark.label = existing->label;
       bookmark.iconName = existing->iconName;
+      bookmark.iconColor = existing->iconColor;
       moved[static_cast<std::size_t>(existing - current.begin())] = true;
     } else {
       const auto known = std::ranges::find_if(m_state->places, [&](const auto& place) {
@@ -711,15 +717,27 @@ bool luciole::PinService::rename(const Bookmark& expected, std::string label) {
   return save(std::move(proposed));
 }
 bool luciole::PinService::setIcon(const Bookmark& expected, std::string iconName) {
-  if (!editable() || expected.location.isTrash() || expected.location == Location::network()) {
+  return setIconAppearance(expected, std::move(iconName), expected.iconColor);
+}
+bool luciole::PinService::setIconColor(const Bookmark& expected, std::string iconColor) {
+  return setIconAppearance(expected, expected.iconName, std::move(iconColor));
+}
+bool luciole::PinService::setIconAppearance(
+    const Bookmark& expected, std::string iconName, std::string iconColor
+) {
+  if (!editable() || expected.location == Location::network() || bookmarkIconColorProblem(iconColor)) {
     return false;
   }
   auto proposed = m_state->bookmarks;
   const auto found = std::ranges::find(proposed, expected.location, &Bookmark::location);
-  if (found == proposed.end() || found->label != expected.label || found->iconName != expected.iconName) {
+  if (found == proposed.end()
+      || found->label != expected.label
+      || found->iconName != expected.iconName
+      || found->iconColor != expected.iconColor) {
     return false;
   }
   found->iconName = std::move(iconName);
+  found->iconColor = std::move(iconColor);
   return save(std::move(proposed));
 }
 luciole::SeparatorGaps::SeparatorGaps(const PinService& pins)

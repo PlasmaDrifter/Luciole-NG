@@ -76,14 +76,17 @@ namespace {
     TEST_CHECK(store.entries().empty() && store.issues().empty());
     const SortOptions created{.field = SortField::Created, .descending = true, .grouping = luciole::Grouping::Type};
     const std::vector<FolderViewEntry> entries{
-        {.uri = "file:///home/user/Downloads", .view = {.sort = created, .mode = std::nullopt}},
-        {.uri = "file:///home/user/Pictures", .view = {.sort = std::nullopt, .mode = ViewMode::Grid}},
+        {.uri = "file:///home/user/Downloads",
+         .view = {.sort = created, .mode = std::nullopt, .gridIconSize = 128, .listIconSize = std::nullopt}},
+        {.uri = "file:///home/user/Pictures",
+         .view = {.sort = std::nullopt, .mode = ViewMode::Grid, .gridIconSize = std::nullopt, .listIconSize = 48}},
         {.uri = "file:///home/user/Empty", .view = {}},
     };
     TEST_CHECK(store.save(entries) != luciole::AtomicWriteState::NotCommitted);
     TEST_CHECK(store.entries().size() == 2);
     const auto text = read(fixture.state());
     TEST_CHECK(text.contains("sort_by = \"created\"") && text.contains("view_mode = \"grid\""));
+    TEST_CHECK(text.contains("grid_icon_size = 128") && text.contains("list_icon_size = 48"));
     TEST_CHECK(text.contains("group_by = \"type\""));
     TEST_CHECK(!text.contains("Empty"));
     FolderViewStore reloaded(fixture.state());
@@ -118,7 +121,12 @@ namespace {
     // The later entry for a folder replaces the earlier one.
     TEST_CHECK(store.entries().size() == 1);
     TEST_CHECK(store.entries().front().uri == "file:///d");
-    TEST_CHECK(store.entries().front().view == (FolderView{.sort = std::nullopt, .mode = ViewMode::List}));
+    TEST_CHECK(
+        store.entries().front().view
+        == (FolderView{
+            .sort = std::nullopt, .mode = ViewMode::List, .gridIconSize = std::nullopt, .listIconSize = std::nullopt
+        })
+    );
 
     std::ofstream(fixture.state(), std::ios::trunc) << "not toml [";
     store.load();
@@ -135,7 +143,10 @@ namespace {
     for (std::size_t i = 0; i < FolderViewStore::limit; ++i) {
       entries.push_back(
           {.uri = std::format("file:///home/user/Projects/some-longer-project-name/src/module-{:04}", i),
-           .view = {.sort = SortOptions{.field = SortField::Modified, .descending = true}, .mode = ViewMode::Grid}}
+           .view = {.sort = SortOptions{.field = SortField::Modified, .descending = true},
+                    .mode = ViewMode::Grid,
+                    .gridIconSize = std::nullopt,
+                    .listIconSize = std::nullopt}}
       );
     }
     TEST_CHECK(store.save(entries) != luciole::AtomicWriteState::NotCommitted);
@@ -145,7 +156,13 @@ namespace {
     TEST_CHECK(store.entries().back() == entries.back());
     // A later change still saves.
     auto more = store.entries();
-    more.push_back({.uri = "file:///home/user/Latest", .view = {.sort = std::nullopt, .mode = ViewMode::List}});
+    more.push_back(
+        {.uri = "file:///home/user/Latest",
+         .view = {.sort = std::nullopt,
+                  .mode = ViewMode::List,
+                  .gridIconSize = std::nullopt,
+                  .listIconSize = std::nullopt}}
+    );
     TEST_CHECK(store.save(more) != luciole::AtomicWriteState::NotCommitted);
     FolderViewStore reloaded(fixture.state());
     reloaded.load();
@@ -173,19 +190,40 @@ namespace {
 
       views.setSort(downloads, created);
       views.setMode(downloads, ViewMode::Grid);
+      views.setGridIconSize(downloads, 160);
+      views.setListIconSize(downloads, 48);
       browser.reapplyFolderView();
-      TEST_CHECK(browser.model().sort() == created && browser.viewport().mode == ViewMode::Grid);
+      TEST_CHECK(
+          browser.model().sort() == created
+          && browser.viewport().mode == ViewMode::Grid
+          && browser.viewport().iconSize == 160
+          && browser.viewport().listIconSize == 48
+      );
 
       browser.open(documents);
-      TEST_CHECK(browser.model().sort() == defaults && browser.viewport().mode == ViewMode::List);
+      TEST_CHECK(
+          browser.model().sort() == defaults
+          && browser.viewport().mode == ViewMode::List
+          && browser.viewport().iconSize == luciole::kDefaultGridIconSize
+          && browser.viewport().listIconSize == 0
+      );
       TEST_CHECK(browser.back());
-      TEST_CHECK(browser.model().sort() == created && browser.viewport().mode == ViewMode::Grid);
+      TEST_CHECK(
+          browser.model().sort() == created
+          && browser.viewport().mode == ViewMode::Grid
+          && browser.viewport().iconSize == 160
+          && browser.viewport().listIconSize == 48
+      );
 
-      // A new default sort or view mode leaves the folder's own alone.
+      // A new default sort, view mode, or icon size leaves the folder's own alone.
       browser.setDefaultSort({.field = SortField::Size});
       TEST_CHECK(browser.model().sort() == created);
       browser.setDefaultViewMode(ViewMode::List);
       TEST_CHECK(browser.viewport().mode == ViewMode::Grid);
+      browser.setDefaultIconSize(192);
+      TEST_CHECK(browser.viewport().iconSize == 160);
+      browser.setDefaultListIconSize(64);
+      TEST_CHECK(browser.viewport().listIconSize == 48);
 
       views.setEnabled(false);
       browser.reapplyFolderView();
@@ -202,7 +240,10 @@ namespace {
     reloaded.setChangedCallback([&] { loaded = true; });
     pump.until([&] { return loaded; });
     TEST_CHECK(reloaded.error().empty());
-    TEST_CHECK(reloaded.lookup(downloads) == (FolderView{.sort = created, .mode = ViewMode::Grid}));
+    TEST_CHECK(
+        reloaded.lookup(downloads)
+        == (FolderView{.sort = created, .mode = ViewMode::Grid, .gridIconSize = 160, .listIconSize = 48})
+    );
     TEST_CHECK(reloaded.lookup(documents) == FolderView{});
     reloaded.reset(downloads);
     TEST_CHECK(reloaded.lookup(downloads) == FolderView{});

@@ -49,6 +49,27 @@ bool FolderViewController::saveViewMode(luciole::ViewMode mode) {
   return true;
 }
 
+bool FolderViewController::saveGridIconSize(int size) {
+  const auto folder = target();
+  if (!folder) {
+    return false;
+  }
+  m_views->setGridIconSize(*folder, size);
+  return true;
+}
+
+bool FolderViewController::saveListIconSize(int size) {
+  if (m_page.viewMode() == luciole::ViewMode::Miller) {
+    return false;
+  }
+  const auto folder = target();
+  if (!folder) {
+    return false;
+  }
+  m_views->setListIconSize(*folder, size);
+  return true;
+}
+
 void FolderViewController::reset(const luciole::Location& folder) { m_views->reset(folder); }
 
 void FolderViewController::apply() {

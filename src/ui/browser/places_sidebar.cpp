@@ -228,7 +228,7 @@ std::optional<luciole::Bookmark> luciole::PlacesSidebar::folderAt(float x, float
   }
   for (const auto& row : m_driveRows) {
     if (row.root && hit(row.button)) {
-      return Bookmark{row.label, *row.root, {}};
+      return Bookmark{row.label, *row.root, {}, {}};
     }
   }
   return std::nullopt;
@@ -523,11 +523,12 @@ void luciole::PlacesSidebar::showSeparatorIndicator(std::optional<std::size_t> t
 void luciole::PlacesSidebar::addRow(
     const Bookmark& bookmark, const std::string& glyph, std::optional<std::size_t> index
 ) {
+  const bool hasColor = !bookmark.iconColor.empty() && !bookmarkIconColorProblem(bookmark.iconColor);
   auto palette = Button::defaultPalette(ButtonVariant::Ghost);
   palette.pressed = palette.selected.value_or(palette.hover);
   auto button = ui::button(
       {.text = bookmark.label,
-       .glyph = glyph,
+       .glyph = hasColor ? std::string{} : glyph,
        .glyphSize = luciole::kSideListGlyphSize,
        .controlHeight = luciole::kSideListRowHeight,
        .contentAlign = ButtonContentAlign::Start,
@@ -542,6 +543,20 @@ void luciole::PlacesSidebar::addRow(
        }}
   );
   auto* raw = button.get();
+  if (hasColor) {
+    // Wrap the glyph inside a container so Button::applyColors() preserves the user's custom icon color.
+    raw->insertChildAt(
+        0,
+        ui::row(
+            {.align = FlexAlign::Center},
+            ui::glyph(
+                {.glyph = glyph,
+                 .glyphSize = luciole::kSideListGlyphSize,
+                 .color = fixedColorSpec(hex(bookmark.iconColor))}
+            )
+        )
+    );
+  }
   raw->setDirection(FlexDirection::Horizontal);
   raw->label()->setUseMarkup(false);
   raw->setTooltip(locationEditText(bookmark.location));
@@ -649,6 +664,11 @@ void luciole::PlacesSidebar::setShowNetwork(bool showNetwork) {
     invalidate();
   }
 }
+void luciole::PlacesSidebar::setShowTrash(bool showTrash) {
+  if (std::exchange(m_showTrash, showTrash) != showTrash) {
+    invalidate();
+  }
+}
 void luciole::PlacesSidebar::rebuild() {
   if (m_treeEnabled) {
     m_scroll->setVisible(false);
@@ -697,7 +717,7 @@ void luciole::PlacesSidebar::rebuild() {
         return target && !m_pins.contains(*target);
       });
     }
-    m_tree->setRoots(m_pins, drives, m_showRecent, m_showNetwork, m_trashFull);
+    m_tree->setRoots(m_pins, drives, m_showRecent, m_showNetwork, m_showTrash, m_trashFull);
     m_tree->sync(m_current, m_showHidden);
     return;
   }
@@ -734,16 +754,31 @@ void luciole::PlacesSidebar::rebuild() {
   const auto recentAfter = m_showRecent ? pinBeforeRecent(pins) : std::nullopt;
   const auto addRecent = [&] {
     addRow(
-        {.label = i18n::tr("sidebar.places.recent"), .location = Location::recent(), .iconName = {}}, "history",
-        std::nullopt
+        {.label = i18n::tr("sidebar.places.recent"), .location = Location::recent(), .iconName = {}, .iconColor = {}},
+        "history", std::nullopt
     );
   };
   if (m_showRecent && !recentAfter) {
     addRecent();
   }
   const SeparatorGaps gaps(m_pins);
+  std::optional<std::size_t> pendingSeparator;
+  bool anyVisiblePin = false;
   for (std::size_t i = 0; i < pins.size(); ++i) {
-    const auto separator = gaps.separatorAbove(i);
+    if (!m_showTrash && pins[i].location.isTrash()) {
+      if (!pendingSeparator && anyVisiblePin) {
+        pendingSeparator = gaps.separatorAbove(i);
+      }
+      if (recentAfter == i) {
+        addRecent();
+      }
+      continue;
+    }
+    auto separator = gaps.separatorAbove(i);
+    if (!separator && pendingSeparator) {
+      separator = pendingSeparator;
+    }
+    pendingSeparator.reset();
     const auto line = separator ? addSeparatorRow(*separator) : SeparatorRow{};
     const auto known = std::ranges::find_if(m_pins.userPlaces(), [&](const auto& place) {
       return place.bookmark.location == pins[i].location;
@@ -756,6 +791,7 @@ void luciole::PlacesSidebar::rebuild() {
                                                  : known->glyphName,
         i
     );
+    anyVisiblePin = true;
     m_rows.back().separator = separator;
     m_rows.back().separatorButton = line.button;
     m_rows.back().separatorLine = line.line;
@@ -794,8 +830,8 @@ void luciole::PlacesSidebar::rebuild() {
   if (m_showNetwork) {
     ensureRemoteHeading();
     addRow(
-        {.label = i18n::tr("sidebar.section.network"), .location = Location::network(), .iconName = {}}, "network",
-        std::nullopt
+        {.label = i18n::tr("sidebar.section.network"), .location = Location::network(), .iconName = {}, .iconColor = {}},
+        "network", std::nullopt
     );
   }
   if (m_showDrives) {

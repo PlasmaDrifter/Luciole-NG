@@ -1,7 +1,7 @@
 {
   "about": {
     "dialog": {
-      "title": "About Luciole"
+      "title": "About Luciole-NG"
     },
     "info": {
       "build": "{type} build · {compiler}",
@@ -18,7 +18,7 @@
   },
   "actions": {
     "app": {
-      "about": "About Luciole",
+      "about": "About Luciole-NG",
       "chooser-mode": "Not available while choosing files.",
       "disk-usage": "Disk Usage",
       "disk-usage-remote": "Disk Usage requires a local folder.",
@@ -85,6 +85,8 @@
       "empty-trash": "Empty Trash…",
       "hide-network": "Hide Network",
       "hide-recent": "Hide Recent",
+      "hide-trash": "Hide Trash",
+      "icon-color": "Icon Color",
       "move-down": "Move Down",
       "move-left": "Move Left",
       "move-other-pane": "Move to Other Pane",
@@ -584,6 +586,7 @@
     "create": "Create",
     "created": "Created",
     "creating": "Creating…",
+    "default": "Default",
     "details": "Details",
     "failed": "Failed",
     "file-system": "File System",
@@ -610,6 +613,19 @@
     "undo": "Undo",
     "unknown": "Unknown",
     "unknown-error": "Unknown error."
+  },
+  "place": {
+    "color": {
+      "blue": "Blue",
+      "green": "Green",
+      "indigo": "Indigo",
+      "orange": "Orange",
+      "pink": "Pink",
+      "purple": "Purple",
+      "red": "Red",
+      "teal": "Teal",
+      "yellow": "Yellow"
+    }
   },
   "create": {
     "dialog": {
@@ -1852,6 +1868,10 @@
     }
   },
   "settings": {
+    "align-tabs-to-location": {
+      "hint": "Start the tab bar aligned with the location bar",
+      "label": "Align Tabs to Location Bar"
+    },
     "browse-archives": {
       "hint": "Otherwise Open uses the default application; Browse Archive stays in the context menu",
       "label": "Browse Archives in Luciole"
@@ -1990,12 +2010,16 @@
       "hint": "In the Size column, preview and Properties; otherwise Properties offers Calculate",
       "label": "Calculate Folder Sizes"
     },
+    "folder-thumbnails": {
+      "hint": "Show preview thumbnails of files inside folders",
+      "label": "Folder Thumbnails"
+    },
     "folder-tree": {
       "hint": "Browse folders as an expandable tree",
       "label": "Show Folder Tree"
     },
     "folder-views": {
-      "hint": "View and sort changes apply to the current folder only",
+      "hint": "View, icon size and sort changes apply to the current folder only",
       "label": "Remember View and Sort per Folder"
     },
     "folders-first": {
@@ -2202,6 +2226,10 @@
     "show-sidebar": {
       "hint": "Docked in wide windows; narrow windows use a drawer",
       "label": "Show Sidebar"
+    },
+    "show-trash": {
+      "hint": "Show Trash in the sidebar Places list",
+      "label": "Show Trash"
     },
     "sidebar-button": {
       "hint": "The main menu still toggles the sidebar",

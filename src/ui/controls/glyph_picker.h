@@ -11,6 +11,7 @@
 #include <vector>
 
 class Button;
+class Glyph;
 class GlyphGridAdapter;
 class InputArea;
 class Input;
@@ -21,6 +22,7 @@ class TooltipPresenter;
 
 struct GlyphPickerResult {
   std::string name;
+  std::string color;
 };
 
 // Luciole dialog for searching and choosing a glyph from the Tabler catalog, by name and category.
@@ -32,6 +34,7 @@ public:
   void setTitle(std::string_view title);
   // Pre-select and scroll to a glyph on first layout.
   void setInitialGlyph(std::optional<std::string> name);
+  void setInitialColor(std::string color);
 
   InputArea* initialFocusArea() const noexcept;
   std::optional<GlyphPickerResult> currentResult() const;
@@ -53,9 +56,11 @@ protected:
 private:
   void applyFilter(const std::string& filter);
   void syncSelection();
+  void syncColorSwatches();
 
   Label* m_title = nullptr;
   Input* m_searchInput = nullptr;
+  Glyph* m_selectedPreviewGlyph = nullptr;
   Label* m_selectedName = nullptr;
   VirtualGridView* m_grid = nullptr;
   Button* m_applyButton = nullptr;
@@ -69,6 +74,8 @@ private:
 
   Select* m_categorySelect = nullptr;
   std::vector<std::string> m_categoryOptions;
+  std::vector<std::pair<std::string, Button*>> m_colorSwatches;
+  std::string m_selectedColor;
   std::optional<std::string> m_pendingInitialGlyph;
   bool m_pendingInitialApplied = false;
   bool m_enabled = true;

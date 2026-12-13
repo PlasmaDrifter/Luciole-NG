@@ -214,6 +214,9 @@ SettingsDialog::SettingsDialog(
        {i18n::tr("settings.thumbnails.all-locations"), luciole::ThumbnailPolicy::All}},
       i18n::tr("settings.thumbnails.hint")
   );
+  addBool(
+      P::FolderThumbnails, i18n::tr("settings.folder-thumbnails.label"), i18n::tr("settings.folder-thumbnails.hint")
+  );
   addNumber(
       P::ThumbnailMaxFileMib, i18n::tr("settings.thumbnail-size-limit.label"), {1, 1024}, "MiB",
       i18n::tr("settings.thumbnail-size-limit.hint")
@@ -316,6 +319,10 @@ void SettingsDialog::addAppearancePage(bool compositorSupportsSSD) {
   addBool(P::ShowFolderInTitle, i18n::tr("settings.folder-in-title.label"), i18n::tr("settings.folder-in-title.hint"));
   addBool(P::AlwaysShowTabBar, i18n::tr("settings.tab-bar.label"), i18n::tr("settings.tab-bar.hint"));
   addBool(P::CenterTabs, i18n::tr("settings.center-tabs.label"), i18n::tr("settings.center-tabs.hint"));
+  addBool(
+      P::AlignTabsToLocation, i18n::tr("settings.align-tabs-to-location.label"),
+      i18n::tr("settings.align-tabs-to-location.hint")
+  );
   addBool(P::AlwaysShowStatusBar, i18n::tr("settings.status-bar.label"), i18n::tr("settings.status-bar.hint"));
   addBool(P::ShowCloseButtons, i18n::tr("settings.close-buttons.label"), i18n::tr("settings.close-buttons.hint"));
   card(i18n::tr("settings.card.context-menus"));
@@ -328,6 +335,7 @@ void SettingsDialog::addAppearancePage(bool compositorSupportsSSD) {
   addBool(P::ShowDrives, i18n::tr("settings.show-drives.label"), i18n::tr("settings.show-drives.hint"));
   addBool(P::ShowNetwork, i18n::tr("settings.show-network.label"), i18n::tr("settings.show-network.hint"));
   addBool(P::ShowRecent, i18n::tr("settings.show-recent.label"), i18n::tr("settings.show-recent.hint"));
+  addBool(P::ShowTrash, i18n::tr("settings.show-trash.label"), i18n::tr("settings.show-trash.hint"));
   addBool(P::RememberRecent, i18n::tr("settings.remember-recent.label"), i18n::tr("settings.remember-recent.hint"));
   addNumber(
       P::SidebarWidth, i18n::tr("settings.sidebar-width.label"),

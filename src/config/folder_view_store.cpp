@@ -37,7 +37,8 @@ namespace {
       }
       unknownKeys(
           *table, key + ".",
-          {"uri", "sort_by", "sort_descending", "directories_first", "hidden_last", "group_by", "view_mode"},
+          {"uri", "sort_by", "sort_descending", "directories_first", "hidden_last", "group_by", "view_mode",
+           "grid_icon_size", "list_icon_size"},
           "unknown folder view field"
       );
       const auto before = issues.size();
@@ -92,6 +93,23 @@ namespace {
           result.view.mode = mode;
         }
       }
+      if (const auto* field = table->get("grid_icon_size")) {
+        const auto parsed = field->value_exact<std::int64_t>();
+        if (!parsed || !std::ranges::contains(luciole::kGridIconSizes, static_cast<int>(*parsed))) {
+          issue(*field, key + ".grid_icon_size", "expected a supported grid icon size");
+        } else {
+          result.view.gridIconSize = static_cast<int>(*parsed);
+        }
+      }
+      if (const auto* field = table->get("list_icon_size")) {
+        const auto parsed = field->value_exact<std::int64_t>();
+        if (!parsed
+            || (*parsed != 0 && !std::ranges::contains(luciole::kRowIconSizes, static_cast<int>(*parsed)))) {
+          issue(*field, key + ".list_icon_size", "expected 0 or a supported list icon size");
+        } else {
+          result.view.listIconSize = static_cast<int>(*parsed);
+        }
+      }
       if (issues.size() != before || result.view.empty()) {
         return std::nullopt;
       }
@@ -112,6 +130,12 @@ namespace {
       }
       if (view.mode) {
         row.insert("view_mode", luciole::viewModeName(*view.mode));
+      }
+      if (view.gridIconSize) {
+        row.insert("grid_icon_size", *view.gridIconSize);
+      }
+      if (view.listIconSize) {
+        row.insert("list_icon_size", *view.listIconSize);
       }
       folders.push_back(std::move(row));
     }

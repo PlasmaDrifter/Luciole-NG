@@ -324,6 +324,7 @@ system_dep = declare_dependency(link_with: system_lib, include_directories: src_
 thumbnails_lib = static_library('luciole-thumbnails',
   files(
     'src/thumbnails/file_icon_cache.cpp',
+    'src/thumbnails/folder_thumbnail.cpp',
     'src/thumbnails/installed_thumbnailers.cpp',
     'src/thumbnails/preview_highlight.cpp',
     'src/thumbnails/preview_service.cpp',
