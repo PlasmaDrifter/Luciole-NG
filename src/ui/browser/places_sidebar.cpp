@@ -528,8 +528,8 @@ void luciole::PlacesSidebar::addRow(
   palette.pressed = palette.selected.value_or(palette.hover);
   auto button = ui::button(
       {.text = bookmark.label,
-       .glyph = hasColor ? std::string{} : glyph,
-       .glyphSize = luciole::kSideListGlyphSize,
+       .glyph = hasColor ? std::nullopt : std::optional<std::string>{glyph},
+       .glyphSize = hasColor ? std::nullopt : std::optional<float>{luciole::kSideListGlyphSize},
        .controlHeight = luciole::kSideListRowHeight,
        .contentAlign = ButtonContentAlign::Start,
        .variant = ButtonVariant::Ghost,

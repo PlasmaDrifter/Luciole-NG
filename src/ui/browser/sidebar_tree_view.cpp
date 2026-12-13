@@ -20,8 +20,9 @@ namespace {
       setVariant(ButtonVariant::Ghost);
       setContentAlign(ButtonContentAlign::Start);
       setControlHeight(luciole::kSideListRowHeight);
-      setGlyph("folder");
       setText(" ");
+      setDirection(FlexDirection::Horizontal);
+      setGap(Style::spaceXs);
       label()->setUseMarkup(false);
       inputArea()->setHitTestVisible(false);
       auto prefix = ui::row(
@@ -41,7 +42,7 @@ namespace {
       );
     }
     void bind(
-        const luciole::TreeRowInfo& info, const std::string& text, const std::string& glyph,
+        const luciole::TreeRowInfo& info, const std::string& text, const std::string& glyphName,
         const std::string& iconColor, bool selected, bool hovered, bool keyboardFocused, float width
     ) {
       const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + 18.0F;
@@ -59,11 +60,19 @@ namespace {
       m_customGlyphWrap->setVisible(hasColor);
       m_customGlyphWrap->setParticipatesInLayout(hasColor);
       if (hasColor) {
-        setGlyph("");
-        m_customGlyph->setGlyph(glyph);
+        if (auto* btnGlyph = Button::glyph()) {
+          btnGlyph->setVisible(false);
+          btnGlyph->setParticipatesInLayout(false);
+        }
+        m_customGlyph->setGlyph(glyphName);
         m_customGlyph->setColor(fixedColorSpec(hex(iconColor)));
       } else {
-        setGlyph(glyph);
+        setGlyph(glyphName);
+        setGlyphSize(luciole::kSideListGlyphSize);
+        if (auto* btnGlyph = Button::glyph()) {
+          btnGlyph->setVisible(true);
+          btnGlyph->setParticipatesInLayout(true);
+        }
       }
       setText(info.status.empty() ? text : text + " · " + info.status);
       setSelected(selected);

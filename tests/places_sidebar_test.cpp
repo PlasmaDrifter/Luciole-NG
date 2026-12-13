@@ -5,6 +5,8 @@
 #include "fs/system_mounts.h"
 #include "test_check.h"
 #include "ui/browser/places_sidebar.h"
+#include "ui/controls/button.h"
+#include "ui/controls/glyph.h"
 #include "ui/controls/label.h"
 
 #include <algorithm>
@@ -282,6 +284,34 @@ namespace {
     }
   }
 
+  const Button* findButtonByLabel(const Node& node, std::string_view text) {
+    if (!node.visible()) {
+      return nullptr;
+    }
+    if (const auto* button = dynamic_cast<const Button*>(&node)) {
+      if (button->label() && button->label()->text() == text) {
+        return button;
+      }
+    }
+    for (const auto& child : node.children()) {
+      if (const auto* found = findButtonByLabel(*child, text)) {
+        return found;
+      }
+    }
+    return nullptr;
+  }
+
+  std::size_t countVisibleGlyphs(const Node& node) {
+    if (!node.visible()) {
+      return 0;
+    }
+    std::size_t count = dynamic_cast<const Glyph*>(&node) ? 1 : 0;
+    for (const auto& child : node.children()) {
+      count += countVisibleGlyphs(*child);
+    }
+    return count;
+  }
+
   std::vector<std::string> sidebarLabels(luciole::PlacesSidebar& sidebar) {
     MetricsRenderer renderer;
     sidebar.measure(renderer, {.maxWidth = 220.0F, .maxHeight = 800.0F});
@@ -535,6 +565,18 @@ namespace {
     );
     sidebar.setShowTrash(true);
     sidebar.setShowNetwork(true);
+
+    // Coloring a bookmark replaces the built-in button glyph without creating a fallback missing-glyph icon.
+    TEST_CHECK(!pins.bookmarks().empty() && pins.bookmarks().front().label == "Home");
+    TEST_CHECK(pins.setIconColor(pins.bookmarks().front(), "#e05a4f"));
+    waitPins(pins);
+    sidebar.invalidate();
+    sidebarLabels(sidebar);
+    const auto* homeButton = findButtonByLabel(sidebar, "Home");
+    TEST_CHECK(homeButton != nullptr && homeButton->glyph() == nullptr && countVisibleGlyphs(*homeButton) == 1);
+    TEST_CHECK(pins.setIconColor(pins.bookmarks().front(), {}));
+    waitPins(pins);
+    sidebar.invalidate();
 
     // No-op drive-changed does not trigger a rebuild; changing drive capability moves the row into Removable.
     currentVolumes.push_back(usbDrive.get());
