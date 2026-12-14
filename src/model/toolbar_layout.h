@@ -29,7 +29,7 @@ namespace luciole {
   inline constexpr ToolbarOrder kDefaultToolbarOrder{
       ToolbarItem::Sidebar,    ToolbarItem::Back,       ToolbarItem::Forward,  ToolbarItem::Parent,
       ToolbarItem::NewFolder,  ToolbarItem::EmptyTrash, ToolbarItem::Sort,     ToolbarItem::View,
-      ToolbarItem::Operations, ToolbarItem::ShowHidden, ToolbarItem::Location, ToolbarItem::Search,
+      ToolbarItem::ShowHidden, ToolbarItem::Location, ToolbarItem::Search,     ToolbarItem::Operations,
       ToolbarItem::Menu
   };
   inline constexpr std::array<std::string_view, kToolbarItemCount> kToolbarItemNames{

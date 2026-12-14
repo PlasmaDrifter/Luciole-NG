@@ -45,7 +45,7 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 - **Per-folder recursive view menu:** Right-click any folder (or empty view background) and use **Folder View -> This Folder** or **Folder & Subfolders** to apply Grid, Compact, or List view to a folder or recursively across its subtree.
 - **Drag-to-reorder sidebar drives:** Drag drives within their Places sidebar sections (`Devices`, `Removable`, `Remote`) to customize display order, persisted in `config.toml` (`drive_order`).
 - **Configurable scroll lines:** Set mouse-wheel lines scrolled per notch (`1` to `12`, default `2`) under `Settings -> Views`.
-- **Reordered toolbar with Show Hidden toggle:** Action buttons (`New Folder`, `Empty Trash`, `Sort`, `View` switch including Compact, `Operations`, `Show Hidden`) sit to the left of the Location bar, keeping `Search` and the application menu button (`...`) on the right.
+- **Reordered toolbar with Show Hidden toggle:** Action buttons (`New Folder`, `Empty Trash`, `Sort`, `View` switch including Compact, `Show Hidden`) sit to the left of the Location bar, keeping `Search`, `Operations`, and the application menu button (`...`) on the right.
 - **Ocean Teal folder icon:** Custom minimalist folder icon (`assets/icons/dev.noctalia.luciole.svg`) with local `./install.sh` release installer.
 
 ## Core Features (from Upstream)

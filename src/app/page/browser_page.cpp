@@ -3662,6 +3662,7 @@ std::unique_ptr<Flex> BrowserPage::buildFilePane() {
            .configure = [this](VirtualGridView& list) {
              list.scrollView().setReserveScrollbarGutter(true);
              list.setContentInsetH(luciole::fileListInset(false));
+             list.setScrollLines(m_savedSettings.scrollLines);
              list.focusArea()->setRetainsFocusOnPointerRelease(true);
              list.focusArea()->setTextInputClient(&m_fileKeys);
              list.focusArea()->setOnFocusGain([this] {
@@ -3688,6 +3689,7 @@ std::unique_ptr<Flex> BrowserPage::buildFilePane() {
   m_millerView = miller.get();
   miller->setVisible(false);
   miller->setParticipatesInLayout(false);
+  miller->setScrollLines(m_savedSettings.scrollLines);
   miller->modifiers = [this] { return m_connection.keyboardModifiers(); };
   miller->keyboardFocus = [this] { return showsFileCursor(); };
   miller->cut = [this](const luciole::Location& location) { return m_clipboard.isCut(location); };

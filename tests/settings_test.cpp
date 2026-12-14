@@ -1152,9 +1152,9 @@ namespace {
         && order[2] == ToolbarItem::Back
         && order[3] == ToolbarItem::Sidebar
         && order[4] == ToolbarItem::Forward
-        && order[10] == ToolbarItem::Operations
-        && order[11] == ToolbarItem::ShowHidden
-        && order[12] == ToolbarItem::Location
+        && order[10] == ToolbarItem::ShowHidden
+        && order[11] == ToolbarItem::Location
+        && order[12] == ToolbarItem::Operations
         && luciole::validToolbarOrder(order)
     );
     auto swapped = luciole::kDefaultToolbarOrder;
