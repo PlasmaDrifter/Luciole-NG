@@ -377,7 +377,8 @@ void RenameController::navigateInlineRename(int direction, bool byRow) {
   if (!currentRow) {
     return;
   }
-  const auto stride = byRow && m_page.fileList() != nullptr
+  const auto stride =
+      byRow && m_page.fileList() != nullptr && m_page.fileList()->flow() == VirtualGridFlow::RowMajorVertical
       ? std::max<std::size_t>(1, m_page.fileList()->layoutColumnCount())
       : std::size_t{1};
   const auto nextId = findAdjacentTarget(*currentRow, direction, stride, m_job.get());

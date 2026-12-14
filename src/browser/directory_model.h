@@ -79,6 +79,7 @@ namespace luciole {
     bool singleSelection() const { return m_singleSelection; }
 
     const DirectorySnapshot& snapshot() const { return m_snapshot; }
+    std::uint64_t projectionRevision() const noexcept { return m_projectionRevision; }
     const std::vector<EntryId>& rows() const { return m_rows; }
     const DirectoryEntry* entry(EntryId id) const;
     // Returns the entry only if its facts are already loaded, without requesting metadata.
@@ -164,6 +165,7 @@ namespace luciole {
     std::optional<SortField> m_preparedSortField;
     std::vector<std::uint32_t> m_sortedSources;
     FilterOptions m_sortedFilter;
+    std::uint64_t m_projectionRevision = 0;
     std::vector<EntryId> m_rows;
     struct Group {
       std::string label, key;

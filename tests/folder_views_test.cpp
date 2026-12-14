@@ -249,6 +249,14 @@ namespace {
     TEST_CHECK(reloaded.lookup(downloads) == FolderView{});
     pump.until([&] { return !reloaded.busy(); });
     TEST_CHECK(!read(fixture.state()).contains("downloads"));
+
+    const std::array batch{downloads, documents};
+    reloaded.setModeBatch(batch, ViewMode::Compact);
+    TEST_CHECK(
+        reloaded.lookup(downloads)->mode == ViewMode::Compact
+        && reloaded.lookup(documents)->mode == ViewMode::Compact
+    );
+    pump.until([&] { return !reloaded.busy(); });
   }
 } // namespace
 

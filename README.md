@@ -41,7 +41,12 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 - **Location-bar-aligned tabs:** Aligns the left edge of tabs in the top tab strip with the left edge of the Location bar (`Settings -> Appearance -> Align tabs to location bar`, enabled by default).
 - **Hideable Trash entry in sidebar:** Toggle Trash visibility from `Settings -> Appearance -> Show Trash` or directly via right-click -> **Hide Trash** in the Places sidebar.
 - **Custom sidebar folder icon colors:** Assign preset hex colors to pinned Places bookmarks via right-click -> **Icon Color** or the color swatches in **Change Icon...**, persisted in `state.toml`.
-- **Reordered toolbar with Show Hidden toggle:** Action buttons (`New Folder`, `Empty Trash`, `Sort`, `View`, `Operations`, `Show Hidden`) sit to the left of the Location bar, keeping `Search` and the application menu button (`...`) on the right.
+- **Dolphin-style Compact view:** Switch between Grid, Compact (`Ctrl+4`), List, and Columns views from the toolbar or keyboard; Compact view flows items top-to-bottom across horizontally scrolling variable-width columns sized to filenames with vertical wheel horizontal scrolling.
+- **Per-folder recursive view menu:** Right-click any folder (or empty view background) and use **Folder View -> This Folder** or **Folder & Subfolders** to apply Grid, Compact, or List view to a folder or recursively across its subtree.
+- **Drag-to-reorder sidebar drives:** Drag drives within their Places sidebar sections (`Devices`, `Removable`, `Remote`) to customize display order, persisted in `config.toml` (`drive_order`).
+- **Configurable scroll lines:** Set mouse-wheel lines scrolled per notch (`1` to `12`, default `2`) under `Settings -> Views`.
+- **Reordered toolbar with Show Hidden toggle:** Action buttons (`New Folder`, `Empty Trash`, `Sort`, `View` switch including Compact, `Operations`, `Show Hidden`) sit to the left of the Location bar, keeping `Search` and the application menu button (`...`) on the right.
+- **Ocean Teal folder icon:** Custom minimalist folder icon (`assets/icons/dev.noctalia.luciole.svg`) with local `./install.sh` release installer.
 
 ## Core Features (from Upstream)
 
@@ -66,7 +71,13 @@ just test debug
 just run debug
 ```
 
-For release builds:
+For release builds or local desktop installation (`~/.local/bin/luciole` and `.desktop` entries):
+
+```sh
+./install.sh
+```
+
+Or build manually in release mode:
 
 ```sh
 just build release

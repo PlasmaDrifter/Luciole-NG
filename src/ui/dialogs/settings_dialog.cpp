@@ -376,6 +376,7 @@ void SettingsDialog::addViewsPage() {
   addChoice(
       P::ViewMode, i18n::tr("settings.view-mode.label"),
       {{i18n::tr("settings.view-mode.grid"), luciole::ViewMode::Grid},
+       {i18n::tr("settings.view-mode.compact"), luciole::ViewMode::Compact},
        {i18n::tr("settings.view-mode.list"), luciole::ViewMode::List},
        {i18n::tr("settings.view-mode.columns"), luciole::ViewMode::Miller}},
       i18n::tr("settings.view-mode.hint")
@@ -396,6 +397,10 @@ void SettingsDialog::addViewsPage() {
   addBool(P::ShowEmblems, i18n::tr("settings.emblems.label"), i18n::tr("settings.emblems.hint"));
   addBool(
       P::SelectionGutters, i18n::tr("settings.selection-gutters.label"), i18n::tr("settings.selection-gutters.hint")
+  );
+  addNumber(
+      P::ScrollLines, i18n::tr("settings.scroll-lines.label"), {1, 12}, "",
+      i18n::tr("settings.scroll-lines.hint"), 1
   );
   card(i18n::tr("settings.card.dates-times"));
   addChoice(
@@ -528,6 +533,7 @@ void SettingsDialog::addFilePickerPage() {
   addChoice(
       P::ChooserViewMode, i18n::tr("settings.view-mode.label"),
       {{i18n::tr("settings.view-mode.grid"), luciole::ViewMode::Grid},
+       {i18n::tr("settings.view-mode.compact"), luciole::ViewMode::Compact},
        {i18n::tr("settings.view-mode.list"), luciole::ViewMode::List},
        {i18n::tr("settings.view-mode.columns"), luciole::ViewMode::Miller}},
       i18n::tr("settings.view-mode.picker-hint")
@@ -970,14 +976,14 @@ void SettingsDialog::addBool(luciole::PreferenceKey<bool> key, const std::string
 
 void SettingsDialog::addNumber(
     luciole::PreferenceKey<int> key, const std::string& title, const std::vector<int>& values, std::string suffix,
-    const std::string& subtitle
+    const std::string& subtitle, int step
 ) {
   auto control = std::make_unique<Stepper>();
   auto* stepper = control.get();
   stepper->setMinWidth(180.0F);
   stepper->setMaxWidth(180.0F);
   stepper->setRange(values.front(), values.back());
-  stepper->setStep(16);
+  stepper->setStep(step);
   stepper->setValueSuffix(std::move(suffix));
   stepper->setOnValueChanged([this, key, stepper, values](int value) {
     const int previous = luciole::preferenceValue(m_current, key);

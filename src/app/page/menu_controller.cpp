@@ -52,6 +52,7 @@ namespace {
     MoveToOther,
     PasteInto,
     OpenIn,
+    FolderViewMenu,
     DiskUsageTarget,
   };
 
@@ -147,6 +148,14 @@ std::vector<ContextMenuControlEntry> MenuController::folderMenuEntries(const luc
   if (!m_page.choosing()) {
     add(Action::GroupMenu);
     entries.back().hasSubmenu = true;
+  }
+  if (request.folder
+      && !request.folder->isTrash()
+      && !request.folder->isRecent()
+      && *request.folder != luciole::Location::network()) {
+    entries.push_back(
+        {.id = FolderViewMenu, .label = i18n::tr("actions.menu.folder-view"), .hasSubmenu = true, .glyph = "layout-grid"}
+    );
   }
   add(Action::Refresh);
   if (request.folder
@@ -255,6 +264,12 @@ std::vector<ContextMenuControlEntry> MenuController::itemMenuEntries(const lucio
     entries.push_back(openInEntry());
     if (!trash) {
       add(Action::TargetTerminal);
+      entries.push_back(
+          {.id = FolderViewMenu,
+           .label = i18n::tr("actions.menu.folder-view"),
+           .hasSubmenu = true,
+           .glyph = "layout-grid"}
+      );
     }
   }
   addSeparator(entries);
@@ -430,6 +445,23 @@ void MenuController::openFileMenu(std::optional<luciole::EntryId> id, float x, f
           return entry && entry->isFolderLink() ? std::optional(entry->navigationLocation()) : std::nullopt;
         });
       });
+    } else if (entryId == FolderViewMenu) {
+      m_submenus.attach(row, entryId, [this, request, hasTarget = id.has_value()] {
+        std::optional<luciole::Location> target;
+        if (hasTarget) {
+          if (m_page.requestCurrent(request, luciole::ActionScope::Targets)) {
+            const auto* entry = m_page.browser().model().entry(request.targets.front().id);
+            if (entry && entry->isFolderLink()) {
+              target = entry->navigationLocation();
+            }
+          }
+        } else {
+          target = request.folder;
+        }
+        if (target) {
+          showFolderViewMenu(*target);
+        }
+      });
     } else if (
         entryId == luciole::ActionRegistry::menuId(Action::SortMenu)
         || entryId == luciole::ActionRegistry::menuId(Action::GroupMenu)
@@ -481,6 +513,55 @@ void MenuController::showOpenInMenu(std::function<std::optional<luciole::Locatio
                                     : WorkspaceCommand::OpenOther,
               std::move(target), std::nullopt
           );
+        }
+      },
+      kOpenInSubmenuWidth
+  );
+}
+
+void MenuController::showFolderViewMenu(const luciole::Location& target) {
+  struct Option {
+    luciole::ViewMode mode;
+    const char* labelKey;
+    const char* glyph;
+  };
+  constexpr std::array options{
+      Option{luciole::ViewMode::Grid, "actions.view.grid", "layout-grid"},
+      Option{luciole::ViewMode::Compact, "actions.view.compact", "columns-2"},
+      Option{luciole::ViewMode::List, "actions.view.list", "list"},
+  };
+  constexpr int kSubtreeOffset = 100;
+  const auto current = m_page.browser().model().snapshot().location;
+  const auto active = m_page.folderViewModeFor(target).or_else([&] -> std::optional<luciole::ViewMode> {
+    return current && *current == target ? std::optional(m_page.viewMode()) : std::nullopt;
+  });
+  std::vector<ContextMenuControlEntry> entries;
+  entries.push_back({.label = i18n::tr("actions.menu.this-folder"), .header = true});
+  for (std::size_t i = 0; i < options.size(); ++i) {
+    entries.push_back(
+        {.id = static_cast<int>(i),
+         .label = i18n::tr(options[i].labelKey),
+         .radio = true,
+         .toggleState = active == options[i].mode ? 1 : 0,
+         .glyph = options[i].glyph}
+    );
+  }
+  entries.push_back({.label = "", .separator = true});
+  entries.push_back({.label = i18n::tr("actions.menu.folder-and-subfolders"), .header = true});
+  for (std::size_t i = 0; i < options.size(); ++i) {
+    entries.push_back(
+        {.id = kSubtreeOffset + static_cast<int>(i),
+         .label = i18n::tr(options[i].labelKey),
+         .glyph = options[i].glyph}
+    );
+  }
+  m_submenus.show(
+      std::move(entries),
+      [this, target, options](int id) {
+        const bool recursive = id >= kSubtreeOffset;
+        const auto index = static_cast<std::size_t>(recursive ? id - kSubtreeOffset : id);
+        if (index < options.size()) {
+          m_page.applyFolderViewMode(target, options[index].mode, recursive);
         }
       },
       kOpenInSubmenuWidth

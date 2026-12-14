@@ -171,6 +171,9 @@ void luciole::PlacesSidebar::setDriveRemoveCallback(std::function<void(const std
 void luciole::PlacesSidebar::setDriveContextCallback(std::function<void(const std::string&, float, float)> callback) {
   m_driveContext = std::move(callback);
 }
+void luciole::PlacesSidebar::setDriveOrderCallback(std::function<void(std::vector<std::string>)> callback) {
+  m_driveOrderChanged = std::move(callback);
+}
 const luciole::Drive* luciole::PlacesSidebar::driveAt(const Location& root) const {
   if (!m_showDrives || m_pins.contains(root)) {
     return nullptr;
@@ -343,6 +346,8 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
     }
   });
   raw->setOnRightClickWithPointer([this, key = drive.key](float x, float y, std::uint32_t, std::uint32_t) {
+    m_driveDrag.reset();
+    showDriveIndicator(DriveKind::Local, std::nullopt);
     if (m_driveContext) {
       m_driveContext(key, x, y);
     }
@@ -367,11 +372,23 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
   struct EjectPointer {
     bool over = false;
     bool pressed = false;
+    bool dragMoved = false;
   };
   const auto pointer = std::make_shared<EjectPointer>();
   const auto overEject = [raw, eject](float x) { return eject != nullptr && x >= eject->x() - raw->gap() * 0.5F; };
   raw->setOnPointerMotion([this, raw, pointer, overEject, key = drive.key,
-                           ejectTooltip = std::string(driveRemovalLabel(drive.removal))](float x, float) {
+                           ejectTooltip = std::string(driveRemovalLabel(drive.removal))](float x, float y) {
+    if (m_driveDrag && m_driveDrag->key == key) {
+      auto& drag = *m_driveDrag;
+      drag.moved = drag.moved || std::hypot(x - drag.pressX, y - drag.pressY) >= Style::dragStartThreshold;
+      if (drag.moved) {
+        float ox = 0.0F, oy = 0.0F;
+        Node::absolutePosition(raw, ox, oy);
+        drag.targetSlot = driveDropTarget(drag.kind, oy + y);
+        showDriveIndicator(drag.kind, drag.targetSlot);
+      }
+      return;
+    }
     if (const bool over = overEject(x); over != pointer->over) {
       pointer->over = over;
       if (over) {
@@ -382,17 +399,49 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
     }
   });
   raw->setOnLeave([this, raw, pointer, key = drive.key] {
-    *pointer = {};
-    if (const auto* current = m_drives.find(key); current != nullptr) {
-      raw->setTooltip(driveTooltip(*current));
+    pointer->over = false;
+    pointer->pressed = false;
+    if (!m_driveDrag || m_driveDrag->key != key) {
+      if (const auto* current = m_drives.find(key); current != nullptr) {
+        raw->setTooltip(driveTooltip(*current));
+      }
     }
   });
-  raw->setOnPress([pointer, overEject](float x, float, bool pressed) {
+  raw->setOnPress([this, key = drive.key, kind = drive.kind, pointer, overEject](float x, float y, bool pressed) {
     if (pressed) {
+      pointer->dragMoved = false;
       pointer->pressed = overEject(x);
+      if (!pointer->pressed) {
+        m_driveDrag = DriveDrag{
+            .key = key, .kind = kind, .pressX = x, .pressY = y, .moved = false, .targetSlot = std::nullopt
+        };
+      }
+      return;
+    }
+    if (m_driveDrag && m_driveDrag->key == key) {
+      const auto drag = *std::exchange(m_driveDrag, std::nullopt);
+      showDriveIndicator(drag.kind, std::nullopt);
+      if (drag.moved) {
+        pointer->dragMoved = true;
+        if (drag.targetSlot) {
+          commitDriveReorder(drag.key, drag.kind, *drag.targetSlot);
+        }
+      }
+    }
+  });
+  raw->inputArea()->setOnCancel([this, key = drive.key, pointer] {
+    pointer->pressed = false;
+    pointer->dragMoved = false;
+    if (m_driveDrag && m_driveDrag->key == key) {
+      m_driveDrag.reset();
+      showDriveIndicator(DriveKind::Local, std::nullopt);
     }
   });
   raw->setOnClick([this, key = drive.key, pointer] {
+    if (std::exchange(pointer->dragMoved, false)) {
+      pointer->pressed = false;
+      return;
+    }
     const bool remove = std::exchange(pointer->pressed, false) && pointer->over;
     const auto& callback = remove ? m_driveRemove : m_driveOpen;
     if (callback) {
@@ -409,6 +458,7 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
   applyDriveState(*usage, drive.usage, false, m_highlightOpacity);
   m_driveRows.push_back(
       {.key = drive.key,
+       .kind = drive.kind,
        .root = drive.root,
        .label = drive.label,
        .button = raw,
@@ -683,6 +733,115 @@ void luciole::PlacesSidebar::setShowTrash(bool showTrash) {
     invalidate();
   }
 }
+void luciole::PlacesSidebar::setDriveOrder(std::vector<std::string> order) {
+  if (m_driveOrder != order) {
+    m_driveOrder = std::move(order);
+    invalidate();
+  }
+}
+std::vector<const luciole::Drive*> luciole::PlacesSidebar::orderedDrives(DriveKind kind) const {
+  std::vector<const Drive*> matching;
+  for (const auto& drive : m_drives.drives()) {
+    if (drive.kind == kind) {
+      matching.push_back(&drive);
+    }
+  }
+  std::vector<const Drive*> ordered;
+  ordered.reserve(matching.size());
+  for (const auto& key : m_driveOrder) {
+    for (const auto* drive : matching) {
+      if (drive->key == key && !std::ranges::contains(ordered, drive)) {
+        ordered.push_back(drive);
+        break;
+      }
+    }
+  }
+  for (const auto* drive : matching) {
+    if (!std::ranges::contains(ordered, drive)) {
+      ordered.push_back(drive);
+    }
+  }
+  return ordered;
+}
+std::optional<std::size_t> luciole::PlacesSidebar::driveDropTarget(DriveKind kind, float sceneY) const {
+  std::size_t slot = 0;
+  for (const auto& row : m_driveRows) {
+    if (row.kind != kind) {
+      continue;
+    }
+    float rowX = 0.0F, rowY = 0.0F;
+    Node::absolutePosition(row.button, rowX, rowY);
+    if (sceneY < rowY + row.button->height() * 0.5F) {
+      return slot;
+    }
+    ++slot;
+  }
+  return slot > 0 ? std::optional(slot) : std::nullopt;
+}
+void luciole::PlacesSidebar::showDriveIndicator(DriveKind kind, std::optional<std::size_t> targetSlot) {
+  if (m_separatorIndicator == nullptr) {
+    return;
+  }
+  if (!targetSlot) {
+    m_separatorIndicator->setVisible(false);
+    return;
+  }
+  std::vector<const DriveRow*> rows;
+  for (const auto& row : m_driveRows) {
+    if (row.kind == kind) {
+      rows.push_back(&row);
+    }
+  }
+  if (rows.empty()) {
+    m_separatorIndicator->setVisible(false);
+    return;
+  }
+  const float y = *targetSlot < rows.size()
+      ? rows[*targetSlot]->button->y()
+      : rows.back()->button->y() + rows.back()->button->height();
+  m_separatorIndicator->setPosition(Style::spaceSm, y - 1.5F);
+  m_separatorIndicator->setFrameSize(std::max(1.0F, m_scroll->content()->width() - 2.0F * Style::spaceSm), 3.0F);
+  m_separatorIndicator->setVisible(true);
+}
+void luciole::PlacesSidebar::commitDriveReorder(const std::string& key, DriveKind kind, std::size_t targetSlot) {
+  std::vector<std::string> sectionKeys;
+  for (const auto* drive : orderedDrives(kind)) {
+    sectionKeys.push_back(drive->key);
+  }
+  const auto found = std::ranges::find(sectionKeys, key);
+  if (found == sectionKeys.end()) {
+    return;
+  }
+  const auto from = static_cast<std::size_t>(found - sectionKeys.begin());
+  sectionKeys.erase(found);
+  const auto insertAt = std::min(targetSlot > from ? targetSlot - 1 : targetSlot, sectionKeys.size());
+  if (insertAt == from) {
+    return;
+  }
+  sectionKeys.insert(sectionKeys.begin() + static_cast<std::ptrdiff_t>(insertAt), key);
+  std::vector<std::string> nextOrder;
+  for (const auto section : {DriveKind::Local, DriveKind::Removable, DriveKind::Network}) {
+    if (section == kind) {
+      for (const auto& item : sectionKeys) {
+        nextOrder.push_back(item);
+      }
+    } else {
+      for (const auto* drive : orderedDrives(section)) {
+        nextOrder.push_back(drive->key);
+      }
+    }
+  }
+  for (const auto& existing : m_driveOrder) {
+    if (!std::ranges::contains(nextOrder, existing)) {
+      nextOrder.push_back(existing);
+    }
+  }
+  m_driveOrder = nextOrder;
+  invalidate();
+  if (m_driveOrderChanged) {
+    m_driveOrderChanged(std::move(nextOrder));
+  }
+}
 void luciole::PlacesSidebar::setHighlightOpacities(double highlightOpacity, double hoverOpacity) {
   const bool changed = m_highlightOpacity != highlightOpacity || m_hoverOpacity != hoverOpacity;
   m_highlightOpacity = highlightOpacity;
@@ -738,10 +897,14 @@ void luciole::PlacesSidebar::rebuild() {
     // Explicit expansion can activate an idle system automount through DirectorySession.
     std::vector<Drive> drives;
     if (m_showDrives) {
-      std::ranges::copy_if(m_drives.drives(), std::back_inserter(drives), [this](const Drive& drive) {
-        const auto& target = drive.activation ? drive.activation : drive.root;
-        return target && !m_pins.contains(*target);
-      });
+      for (const auto section : {DriveKind::Local, DriveKind::Removable, DriveKind::Network}) {
+        for (const auto* drive : orderedDrives(section)) {
+          const auto& target = drive->activation ? drive->activation : drive->root;
+          if (target && !m_pins.contains(*target)) {
+            drives.push_back(*drive);
+          }
+        }
+      }
     }
     m_tree->setRoots(m_pins, drives, m_showRecent, m_showNetwork, m_showTrash, m_trashFull);
     m_tree->sync(m_current, m_showHidden);
@@ -774,6 +937,7 @@ void luciole::PlacesSidebar::rebuild() {
   };
   heading(i18n::tr("sidebar.section.places"), &m_heading);
   // Where a dragged separator would land; drawn over the rows, outside the layout.
+  m_driveDrag.reset();
   m_separatorDrag.reset();
   content->addChild(makeListDropIndicator(1.0F, &m_separatorIndicator));
   const auto& pins = m_pins.bookmarks();
@@ -831,15 +995,12 @@ void luciole::PlacesSidebar::rebuild() {
   };
   const auto addDriveSection = [&](const std::string& title, DriveKind kind) {
     bool added = false;
-    for (const auto& drive : m_drives.drives()) {
-      if (drive.kind != kind) {
-        continue;
-      }
+    for (const auto* drive : orderedDrives(kind)) {
       if (!added) {
         addSectionHeading(title);
         added = true;
       }
-      addDriveRow(drive);
+      addDriveRow(*drive);
     }
   };
   if (m_showDrives) {
@@ -861,11 +1022,9 @@ void luciole::PlacesSidebar::rebuild() {
     );
   }
   if (m_showDrives) {
-    for (const auto& drive : m_drives.drives()) {
-      if (drive.kind == DriveKind::Network) {
-        ensureRemoteHeading();
-        addDriveRow(drive);
-      }
+    for (const auto* drive : orderedDrives(DriveKind::Network)) {
+      ensureRemoteHeading();
+      addDriveRow(*drive);
     }
   }
   if (!m_driveRows.empty()) {

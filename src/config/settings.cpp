@@ -61,7 +61,10 @@ namespace {
       {{luciole::Grouping::None, "none"}, {luciole::Grouping::Type, "type"}, {luciole::Grouping::Modified, "modified"}}
   );
   constexpr auto kViewModes = std::to_array<Named<luciole::ViewMode>>(
-      {{luciole::ViewMode::List, "list"}, {luciole::ViewMode::Grid, "grid"}, {luciole::ViewMode::Miller, "miller"}}
+      {{luciole::ViewMode::List, "list"},
+       {luciole::ViewMode::Compact, "compact"},
+       {luciole::ViewMode::Grid, "grid"},
+       {luciole::ViewMode::Miller, "miller"}}
   );
   constexpr auto kChooserStartFolders = std::to_array<Named<luciole::ChooserStartFolder>>(
       {{luciole::ChooserStartFolder::Home, "home"}, {luciole::ChooserStartFolder::Last, "last"}}
@@ -123,6 +126,7 @@ namespace {
   };
   template <> struct Rule<luciole::DetailsColumnOrder> {};
   template <> struct Rule<luciole::ToolbarOrder> {};
+  template <> struct Rule<std::vector<std::string>> {};
   template <> struct Rule<luciole::KeybindConfig> {};
 
   bool accepts(const Rule<std::string>& /*rule*/, const std::string& value) {
@@ -136,6 +140,23 @@ namespace {
   }
   bool accepts(const Rule<luciole::ToolbarOrder>& /*rule*/, const luciole::ToolbarOrder& order) {
     return luciole::validToolbarOrder(order);
+  }
+  bool accepts(const Rule<std::vector<std::string>>& /*rule*/, const std::vector<std::string>& list) {
+    if (list.size() > 256) {
+      return false;
+    }
+    for (std::size_t i = 0; i < list.size(); ++i) {
+      const auto& item = list[i];
+      if (item.empty() || item.size() > 1024 || item.contains('\0') || item.find_first_of("\r\n") != std::string::npos) {
+        return false;
+      }
+      for (std::size_t j = 0; j < i; ++j) {
+        if (list[j] == item) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
   bool accepts(const Rule<luciole::KeybindConfig>& /*rule*/, const luciole::KeybindConfig& config) {
     return luciole::keybindConfigValid(config);
@@ -219,6 +240,23 @@ namespace {
     }
     return order;
   }
+  std::optional<std::vector<std::string>>
+  decode(const Rule<std::vector<std::string>>& /*rule*/, const toml::node& node) {
+    const auto* items = node.as_array();
+    if (items == nullptr) {
+      return std::nullopt;
+    }
+    std::vector<std::string> list;
+    list.reserve(items->size());
+    for (const auto& entry : *items) {
+      const auto* text = entry.as_string();
+      if (text == nullptr) {
+        return std::nullopt;
+      }
+      list.push_back(text->get());
+    }
+    return list;
+  }
   std::optional<luciole::KeybindConfig>
   decode(const Rule<luciole::KeybindConfig>& /*rule*/, const toml::node& node, const luciole::KeybindConfig& base) {
     const auto* table = node.as_table();
@@ -267,6 +305,9 @@ namespace {
   std::string expected(const Rule<luciole::ToolbarOrder>& /*rule*/) {
     return "expected unique toolbar item names; items left out follow in their default order";
   }
+  std::string expected(const Rule<std::vector<std::string>>& /*rule*/) {
+    return "expected an array of unique non-empty strings";
+  }
   std::string expected(const Rule<luciole::KeybindConfig>& /*rule*/) {
     return "expected a table of command names with arrays of at most four shortcut strings";
   }
@@ -309,6 +350,16 @@ namespace {
     toml::array items;
     for (const auto item : order) {
       items.push_back(luciole::toolbarItemName(item));
+    }
+    table.insert(key, std::move(items));
+  }
+  void encode(
+      toml::table& table, std::string_view key, const Rule<std::vector<std::string>>& /*rule*/,
+      const std::vector<std::string>& list
+  ) {
+    toml::array items;
+    for (const auto& entry : list) {
+      items.push_back(entry);
     }
     table.insert(key, std::move(items));
   }
@@ -478,6 +529,11 @@ namespace {
       describe(P::ShowNetwork, "show_network", [](S& s) -> auto& { return s.showNetwork; }),
       describe(P::ShowRecent, "show_recent", [](S& s) -> auto& { return s.showRecent; }),
       describe(P::ShowTrash, "show_trash", [](S& s) -> auto& { return s.showTrash; }),
+      describe(P::DriveOrder, "drive_order", [](S& s) -> auto& { return s.driveOrder; }),
+      describe(
+          P::ScrollLines, "scroll_lines", [](S& s) -> auto& { return s.scrollLines; },
+          {between<1, 12>, "expected integer scroll lines from 1 to 12"}
+      ),
       describe(P::RememberRecent, "remember_recent", [](S& s) -> auto& { return s.rememberRecent; }),
       describe(P::ExpandableFolders, "expandable_folders", [](S& s) -> auto& { return s.expandableFolders; }),
       describe(P::CalculateFolderSizes, "calculate_folder_sizes", [](S& s) -> auto& { return s.calculateFolderSizes; }),
@@ -838,6 +894,10 @@ template <class T> const T& luciole::preferenceValue(const BrowserSettings& sett
 
 template std::string& luciole::preferenceValue(BrowserSettings&, PreferenceKey<std::string>);
 template const std::string& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<std::string>);
+template std::vector<std::string>&
+luciole::preferenceValue(BrowserSettings&, PreferenceKey<std::vector<std::string>>);
+template const std::vector<std::string>&
+luciole::preferenceValue(const BrowserSettings&, PreferenceKey<std::vector<std::string>>);
 template luciole::KeybindConfig& luciole::preferenceValue(BrowserSettings&, PreferenceKey<KeybindConfig>);
 template const luciole::KeybindConfig& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<KeybindConfig>);
 template bool& luciole::preferenceValue(BrowserSettings&, PreferenceKey<bool>);

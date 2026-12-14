@@ -127,8 +127,9 @@ namespace {
         const luciole::DirectoryEntry& entry, std::string_view typeLabel, bool selected, bool ring, bool hovered,
         luciole::DetailsColumns columns, luciole::DetailsColumnOrder order, bool cut, bool path, float iconSize,
         luciole::BrowsePresentation presentation, bool readOnly, const luciole::TreeRowInfo& tree,
-        std::string_view folderSize, std::string_view folderItems, bool renaming
+        std::string_view folderSize, std::string_view folderItems, bool renaming, bool compact = false
     ) {
+      m_compact = compact;
       m_tree = tree;
       // The Miller path entry is the current folder of a parent column: active, drawn like a selection.
       const bool chosen = (selected || path) && !renaming;
@@ -163,12 +164,13 @@ namespace {
       m_parent->setColor(itemContent(chosen, hover, ColorRole::OnSurfaceVariant));
       for (const auto column : luciole::kDefaultDetailsColumnOrder) {
         auto* label = m_details[static_cast<std::size_t>(column)];
+        const bool showColumn = !m_compact && columns.visible(column);
         const bool folder = directory && !entry.symlink;
         const bool folderSizeCell = folder && column == luciole::DetailsColumn::Size;
         const bool folderItemsCell = folder && column == luciole::DetailsColumn::Items;
         label->setText(
-            !columns.visible(column) ? ""
-                : folderSizeCell     ? std::string(folderSize)
+            !showColumn          ? ""
+                : folderSizeCell ? std::string(folderSize)
                 : folderItemsCell
                 ? std::string(folderItems)
                 : luciole::entryColumnText(entry, column, typeLabel, presentation.dateFormat, presentation.timeFormat)
@@ -177,12 +179,13 @@ namespace {
         label->setColor(itemContent(chosen, hover, ColorRole::OnSurfaceVariant));
       }
       m_name->setColor(itemContent(chosen, hover, ColorRole::OnSurface));
-      // Selected rows get their fill from the SelectionContour decoration.
+      // List and Grid draw selection via SelectionContour; Compact variable-width columns draw directly here.
       m_background->setFill(
-          selected || renaming ? clearColorSpec()
-              : path           ? colorSpecFromRole(ColorRole::PrimaryContainer)
-              : hovered        ? colorSpecFromRole(ColorRole::Hover)
-                               : clearColorSpec()
+          selected && compact && !renaming ? colorSpecFromRole(ColorRole::PrimaryContainer)
+              : selected || renaming       ? clearColorSpec()
+              : path                       ? colorSpecFromRole(ColorRole::PrimaryContainer)
+              : hovered                    ? colorSpecFromRole(ColorRole::Hover)
+                                           : clearColorSpec()
       );
       if (ring) {
         m_background->setBorder(focusRingColorSpec(), Style::focusRingWidth);
@@ -203,16 +206,19 @@ namespace {
       const auto& columns = m_columns;
       for (const auto column : luciole::kDefaultDetailsColumnOrder) {
         auto* label = m_details[static_cast<std::size_t>(column)];
-        label->setVisible(columns.visible(column));
-        label->setParticipatesInLayout(columns.visible(column));
-        label->setMinWidth(columns.width(column));
-        label->setMaxWidth(columns.width(column));
+        const bool showColumn = !m_compact && columns.visible(column);
+        label->setVisible(showColumn);
+        label->setParticipatesInLayout(showColumn);
+        label->setMinWidth(showColumn ? columns.width(column) : 0.0F);
+        label->setMaxWidth(showColumn ? columns.width(column) : 0.0F);
       }
       const float prefix =
-          m_tree.enabled ? luciole::treePrefixWidth(m_tree.depth, columns.nameWidth, m_iconSize) : 0.0F;
+          !m_compact && m_tree.enabled ? luciole::treePrefixWidth(m_tree.depth, columns.nameWidth, m_iconSize) : 0.0F;
       m_treePrefix->setMinWidth(prefix);
       m_treePrefix->setMaxWidth(prefix);
-      const float nameWidth = m_miller
+      const float nameWidth = m_compact
+          ? std::max(32.0F, width() - m_iconSize - Style::spaceSm * 3.0F)
+          : m_miller
           ? std::max(32.0F, width() - m_iconSize - 64.0F)
           : std::max(1.0F, columns.nameWidth - m_iconSize - 16.0F - (m_tree.enabled ? prefix + Style::spaceSm : 0.0F));
       m_nameColumn->setMinWidth(nameWidth);
@@ -266,6 +272,7 @@ namespace {
     std::array<Label*, luciole::kDetailsColumnCount> m_details{};
     Glyph* m_arrow = nullptr;
     bool m_miller;
+    bool m_compact = false;
     float m_iconSize = 24.0F;
     luciole::DetailsColumns m_columns;
     luciole::DetailsColumnOrder m_columnOrder = luciole::kDefaultDetailsColumnOrder;
@@ -431,7 +438,9 @@ std::unique_ptr<Node> luciole::FileViewAdapter::createTile() {
   return std::make_unique<FileRow>(m_icons, m_thumbnails, m_mode == ViewMode::Miller);
 }
 
-std::unique_ptr<Node> luciole::FileViewAdapter::createDecoration() { return std::make_unique<SelectionContour>(); }
+std::unique_ptr<Node> luciole::FileViewAdapter::createDecoration() {
+  return m_mode == ViewMode::Compact ? nullptr : std::make_unique<SelectionContour>();
+}
 void luciole::FileViewAdapter::bindDecoration(Node& decoration, const VirtualGridDecorationLayout& layout) {
   const auto& model = m_browser.model();
   std::vector<std::uint8_t> selected(((layout.itemCount + layout.columns - 1) / layout.columns) * layout.columns, 0);
@@ -474,6 +483,52 @@ std::optional<LayoutRect> luciole::FileViewAdapter::entryNameRect(EntryId id, fl
     return static_cast<const FileRow*>(tile)->nameSceneRect();
   }
   return std::nullopt;
+}
+
+float luciole::FileViewAdapter::itemPreferredWidth(std::size_t index, Renderer& renderer) const {
+  if (m_mode != ViewMode::Compact) {
+    return -1.0F;
+  }
+  const auto& model = m_browser.model();
+  const auto& rows = model.rows();
+  if (index >= rows.size()) {
+    return -1.0F;
+  }
+  const auto visit = m_browser.visitSerial();
+  const auto generation = model.snapshot().generation;
+  const auto projection = model.projectionRevision();
+  const auto textGeneration = renderer.textMetricsGeneration();
+  if (m_compactWidthVisit != visit
+      || m_compactWidthGeneration != generation
+      || m_compactWidthProjection != projection
+      || m_compactWidthTextGeneration != textGeneration
+      || m_compactWidthIconSize != m_rowIconSize
+      || m_compactWidthDensity != m_presentation.density
+      || m_compactWidths.size() != rows.size()) {
+    m_compactWidthVisit = visit;
+    m_compactWidthGeneration = generation;
+    m_compactWidthProjection = projection;
+    m_compactWidthTextGeneration = textGeneration;
+    m_compactWidthIconSize = m_rowIconSize;
+    m_compactWidthDensity = m_presentation.density;
+    m_compactWidths.assign(rows.size(), -1.0F);
+  }
+  if (m_compactWidths[index] < 0.0F) {
+    const auto* entry = model.entry(rows[index]);
+    const float icon = fileRowIconSize(m_rowIconSize);
+    float textW = 80.0F;
+    if (entry != nullptr) {
+      const auto measured = renderer.measureText(entry->displayName(), Style::fontSizeBody, {}, 0.0F, 1);
+      textW = std::ceil(measured.width);
+      if (!entry->parentDisplayName().empty()) {
+        const auto parentMeasured =
+            renderer.measureText(entry->parentDisplayName(), Style::fontSizeCaption, {}, 0.0F, 1);
+        textW = std::max(textW, std::ceil(parentMeasured.width));
+      }
+    }
+    m_compactWidths[index] = icon + textW + Style::spaceSm * 4.0F + 8.0F;
+  }
+  return m_compactWidths[index];
 }
 
 void luciole::FileViewAdapter::setTileVisible(Node& tile, bool visible) {
@@ -578,7 +633,7 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
           m_mode == ViewMode::Miller ? millerRowIconSize(m_presentation, m_rowIconSize)
                                      : fileRowIconSize(m_rowIconSize),
           m_presentation, readOnly, m_mode == ViewMode::List ? m_browser.treeRow(id) : TreeRowInfo{}, folderSize,
-          folderItems, renaming
+          folderItems, renaming, m_mode == ViewMode::Compact
       );
     }
   }

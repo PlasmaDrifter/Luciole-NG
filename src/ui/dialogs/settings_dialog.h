@@ -54,7 +54,7 @@ private:
   void addBool(luciole::PreferenceKey<bool> key, const std::string& title, const std::string& subtitle = {});
   void addNumber(
       luciole::PreferenceKey<int> key, const std::string& title, const std::vector<int>& values,
-      std::string suffix = "px", const std::string& subtitle = {}
+      std::string suffix = "px", const std::string& subtitle = {}, int step = 16
   );
   // A 0 to `maximum` slider shown as a percentage. `onPreview` runs for every
   // value while the user drags, before the override is persisted on release.

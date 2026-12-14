@@ -1632,6 +1632,8 @@ namespace {
     TEST_CHECK(loaded->browser.themePreset == luciole::ThemePreset::Noctalia);
     TEST_CHECK(loaded->browser.highlightOpacity == 1.0);
     TEST_CHECK(loaded->browser.hoverOpacity == 1.0);
+    TEST_CHECK(loaded->browser.scrollLines == 2);
+    TEST_CHECK(loaded->browser.driveOrder.empty());
     luciole::ConfigService config(fixture.paths());
     TEST_CHECK(config.reload());
     const std::array edits{
@@ -1640,7 +1642,10 @@ namespace {
         luciole::OverrideEdit{P::ShowHiddenButton, false},
         luciole::OverrideEdit{P::ThemePreset, luciole::ThemePreset::Catppuccin},
         luciole::OverrideEdit{P::HighlightOpacity, 0.35},
-        luciole::OverrideEdit{P::HoverOpacity, 0.5}
+        luciole::OverrideEdit{P::HoverOpacity, 0.5},
+        luciole::OverrideEdit{P::ViewMode, luciole::ViewMode::Compact},
+        luciole::OverrideEdit{P::ScrollLines, 5},
+        luciole::OverrideEdit{P::DriveOrder, std::vector<std::string>{"mount:a", "root"}}
     };
     TEST_CHECK(config.saveOverrides(edits) == luciole::AtomicWriteState::Durable);
     TEST_CHECK(
@@ -1651,10 +1656,13 @@ namespace {
         && config.settings().browser.themePreset == luciole::ThemePreset::Catppuccin
         && config.settings().browser.highlightOpacity == 0.35
         && config.settings().browser.hoverOpacity == 0.5
+        && config.settings().browser.viewMode == luciole::ViewMode::Compact
+        && config.settings().browser.scrollLines == 5
+        && config.settings().browser.driveOrder == std::vector<std::string>({"mount:a", "root"})
     );
     for (const auto* line :
          {"theme_preset = 'unknown'", "highlight_opacity = -0.1", "highlight_opacity = 1.5", "hover_opacity = -0.1",
-          "hover_opacity = 1.2"}) {
+          "hover_opacity = 1.2", "scroll_lines = 0", "scroll_lines = 13", "drive_order = ['dup', 'dup']"}) {
       fixture.write("config.toml", std::string("[browser]\n") + line + "\n");
       TEST_CHECK(!luciole::validateConfigFile(fixture.paths().base).empty());
     }
@@ -1983,7 +1991,7 @@ namespace {
     luciole::ConfigService service(fixture.paths());
     TEST_CHECK(service.reload());
     auto edited = service.settings().browser.keybinds;
-    TEST_CHECK(luciole::keybindCommands(luciole::KeybindScope::FileBrowser).size() == 46);
+    TEST_CHECK(luciole::keybindCommands(luciole::KeybindScope::FileBrowser).size() == 47);
     for (std::size_t i = 0; i < commands.size(); ++i) {
       TEST_CHECK(edited.chords(commands[i])[0] == luciole::parseKeybindChord(defaults[i]));
       TEST_CHECK(luciole::keybindCommandFromKey(luciole::keybindCommandKey(commands[i])) == commands[i]);

@@ -3,6 +3,8 @@
 #include "fs/background_job.h"
 
 #include <algorithm>
+#include <span>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -87,19 +89,48 @@ struct luciole::FolderViewService::State : std::enable_shared_from_this<State> {
   }
 
   void edit(const Location& location, const std::function<void(FolderView&)>& change) {
-    const auto& uri = location.uri();
-    FolderView view;
-    if (const auto found = std::ranges::find(entries, uri, &FolderViewEntry::uri); found != entries.end()) {
-      view = found->view;
-      entries.erase(found);
+    const std::array single{location};
+    editMany(single, change);
+  }
+
+  void editMany(std::span<const Location> locations, const std::function<void(FolderView&)>& change) {
+    if (locations.empty()) {
+      return;
     }
-    change(view);
-    if (!view.empty()) {
-      entries.push_back({.uri = uri, .view = view});
+    std::unordered_map<std::string, std::size_t> byUri;
+    byUri.reserve(entries.size());
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+      byUri.emplace(entries[index].uri, index);
     }
-    if (!loaded) {
-      early.insert(uri);
+    std::vector<bool> erased(entries.size(), false);
+    std::vector<FolderViewEntry> added;
+    for (const auto& location : locations) {
+      const auto& uri = location.uri();
+      FolderView view;
+      if (const auto found = byUri.find(uri); found != byUri.end() && !erased[found->second]) {
+        view = entries[found->second].view;
+        erased[found->second] = true;
+      }
+      change(view);
+      if (!view.empty()) {
+        byUri[uri] = entries.size() + added.size();
+        added.push_back({.uri = uri, .view = view});
+      }
+      if (!loaded) {
+        early.insert(uri);
+      }
     }
+    std::vector<FolderViewEntry> next;
+    next.reserve(entries.size() + added.size());
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+      if (!erased[index]) {
+        next.push_back(std::move(entries[index]));
+      }
+    }
+    for (auto& entry : added) {
+      next.push_back(std::move(entry));
+    }
+    entries = std::move(next);
     dirty = true;
     pump();
     notify();
@@ -139,6 +170,10 @@ void luciole::FolderViewService::setSort(const Location& location, SortOptions s
 
 void luciole::FolderViewService::setMode(const Location& location, ViewMode mode) {
   m_state->edit(location, [&](FolderView& view) { view.mode = mode; });
+}
+
+void luciole::FolderViewService::setModeBatch(std::span<const Location> locations, ViewMode mode) {
+  m_state->editMany(locations, [&](FolderView& view) { view.mode = mode; });
 }
 
 void luciole::FolderViewService::setGridIconSize(const Location& location, int size) {

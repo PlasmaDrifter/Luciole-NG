@@ -183,6 +183,9 @@ public:
   virtual void captureViewAnchor() = 0;
   // Shows `mode` without saving it anywhere.
   virtual void showViewMode(luciole::ViewMode mode) = 0;
+  virtual void setViewMode(luciole::ViewMode mode) = 0;
+  virtual std::optional<luciole::ViewMode> folderViewModeFor(const luciole::Location& folder) const = 0;
+  virtual void applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) = 0;
   // The visible order changed: show the beginning of the new order.
   virtual void sortChanged() = 0;
   // Cancels file pointer gestures, drops the view anchor and scrolls the file list to the top.

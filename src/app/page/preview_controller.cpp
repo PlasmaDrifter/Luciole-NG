@@ -16,6 +16,7 @@
 #include "ui/browser/preview_layout.h"
 #include "ui/builders.h"
 #include "ui/controls/file_preview_view.h"
+#include "ui/controls/virtual_grid_view.h"
 #include "wayland/popup_surface.h"
 #include "wayland/wayland_seat.h"
 
@@ -182,15 +183,22 @@ bool PreviewController::quickPreviewKey(const KeyboardEvent& event) {
     if (selected.size() == 1) {
       const auto found = std::ranges::find(rows, selected.front());
       if (found != rows.end()) {
-        const auto stride = vertical && m_page.viewMode() == luciole::ViewMode::Grid && m_page.fileList()
-            ? static_cast<std::ptrdiff_t>(std::max<std::size_t>(1, m_page.fileList()->layoutColumnCount()))
-            : 1;
-        // Clamped like the grid: Down from the last full row lands on the last item.
-        const auto index = std::clamp(
-            static_cast<std::ptrdiff_t>(found - rows.begin()) + (previous ? -stride : stride), std::ptrdiff_t{0},
-            static_cast<std::ptrdiff_t>(rows.size()) - 1
-        );
-        model.select(rows[static_cast<std::size_t>(index)]);
+        const auto currentIdx = static_cast<std::size_t>(found - rows.begin());
+        std::size_t targetIdx = currentIdx;
+        if (m_page.viewMode() == luciole::ViewMode::Compact && m_page.fileList() != nullptr) {
+          targetIdx = vertical ? m_page.fileList()->verticalIndex(currentIdx, previous ? -1 : 1)
+                               : m_page.fileList()->horizontalIndex(currentIdx, previous ? -1 : 1);
+        } else {
+          const auto stride = vertical && m_page.viewMode() == luciole::ViewMode::Grid && m_page.fileList()
+              ? static_cast<std::ptrdiff_t>(std::max<std::size_t>(1, m_page.fileList()->layoutColumnCount()))
+              : 1;
+          // Clamped like the grid: Down from the last full row lands on the last item.
+          targetIdx = static_cast<std::size_t>(std::clamp(
+              static_cast<std::ptrdiff_t>(currentIdx) + (previous ? -stride : stride), std::ptrdiff_t{0},
+              static_cast<std::ptrdiff_t>(rows.size()) - 1
+          ));
+        }
+        model.select(rows[targetIdx]);
       }
     }
     sync();

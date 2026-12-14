@@ -203,6 +203,11 @@ namespace {
        {"Ctrl+L"}},
       {KeybindCommand::Search, KeybindScope::FileBrowser, "search", "shortcuts.command.search", {"Ctrl+F", "Ctrl+K"}},
       {KeybindCommand::ViewGrid, KeybindScope::FileBrowser, "view_grid", "shortcuts.command.grid-view", {"Ctrl+1"}},
+      {KeybindCommand::ViewCompact,
+       KeybindScope::FileBrowser,
+       "view_compact",
+       "shortcuts.command.compact-view",
+       {"Ctrl+4"}},
       {KeybindCommand::ViewList, KeybindScope::FileBrowser, "view_list", "shortcuts.command.list-view", {"Ctrl+2"}},
       {KeybindCommand::ViewMiller,
        KeybindScope::FileBrowser,
@@ -450,7 +455,7 @@ namespace {
   );
 
   constexpr std::size_t kControlKeybindCount = 12;
-  constexpr std::size_t kFileBrowserKeybindCount = 46;
+  constexpr std::size_t kFileBrowserKeybindCount = 47;
   constexpr std::size_t kTabsAndWindowsKeybindCount = 22;
   static_assert(kControlKeybindCount + kFileBrowserKeybindCount + kTabsAndWindowsKeybindCount == kKeybindSpecs.size());
 } // namespace

@@ -83,6 +83,8 @@
       "copy-location": "Copy Location",
       "copy-other-pane": "Copy to Other Pane",
       "empty-trash": "Empty Trash…",
+      "folder-and-subfolders": "Folder & Subfolders",
+      "folder-view": "Folder View",
       "hidden-button": "Show Hidden Button",
       "hide-network": "Hide Network",
       "hide-recent": "Hide Recent",
@@ -125,6 +127,7 @@
       "sort-button": "Sort Button",
       "split-view": "Split View",
       "targets-changed": "The folder or targets changed. Open the menu again.",
+      "this-folder": "This Folder",
       "unpin": "Unpin",
       "view-switch": "View Switch"
     },
@@ -257,7 +260,10 @@
     },
     "view": {
       "already-default": "This folder already uses the default view.",
+      "applied-subtree": "Applied view to {count} folder",
+      "applied-subtree-plural": "Applied view to {count} folders",
       "columns": "Column View",
+      "compact": "Compact View",
       "grid": "Grid View",
       "list": "List View",
       "per-folder-off": "Per-folder views are off in Settings.",
@@ -2179,6 +2185,10 @@
       "hint": "Reopens them once, in the next new window",
       "label": "Restore Tabs from Last Closed Window"
     },
+    "scroll-lines": {
+      "hint": "Rows scrolled per mouse wheel notch",
+      "label": "Scroll Lines"
+    },
     "search": {
       "no-results": "No settings match your search.",
       "placeholder": "Search settings",
@@ -2345,6 +2355,7 @@
     },
     "view-mode": {
       "columns": "Columns",
+      "compact": "Compact",
       "grid": "Grid",
       "hint": "Layout for browsing folders",
       "label": "View",
@@ -2364,6 +2375,7 @@
       "close-tab": "Close Tab",
       "close-window": "Close Window",
       "column-view": "Column View",
+      "compact-view": "Compact View",
       "context-menu": "Context Menu",
       "copy": "Copy",
       "copy-path": "Copy Path",
@@ -3225,6 +3237,7 @@
     },
     "mode": {
       "column": "Column view",
+      "compact": "Compact view",
       "grid": "Grid view",
       "list": "List view"
     },

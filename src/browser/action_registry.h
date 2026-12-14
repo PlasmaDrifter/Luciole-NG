@@ -25,6 +25,7 @@ namespace luciole {
     EditLocation,
     Search,
     Grid,
+    Compact,
     List,
     Miller,
     ShowHidden,

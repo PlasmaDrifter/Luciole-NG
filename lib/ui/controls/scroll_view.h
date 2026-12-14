@@ -44,6 +44,8 @@ public:
   void scrollBy(float delta);
   // Lower bound for the distance one wheel detent scrolls, in logical px. Defaults to Style::scrollWheelStep.
   void setMinScrollWheelStep(float step) noexcept { m_minScrollWheelStep = step; }
+  // Explicit per-detent wheel step in logical px; overrides viewport-scaled stepping when set.
+  void setScrollWheelStep(std::optional<float> step) noexcept { m_scrollWheelStep = step; }
   void setScrollbarVisible(bool visible);
   void setReserveScrollbarGutter(bool reserve);
   // Vertical clearance at both track ends (e.g. the host card's corner radius).
@@ -131,6 +133,7 @@ private:
   float m_maxScrollOffset = 0.0F;
   float m_contentScale = 1.0F;
   float m_minScrollWheelStep = Style::scrollWheelStep;
+  std::optional<float> m_scrollWheelStep;
   float m_dragStartPosition = 0.0F;
   float m_dragStartOffset = 0.0F;
   float m_lastDragPosition = 0.0F;

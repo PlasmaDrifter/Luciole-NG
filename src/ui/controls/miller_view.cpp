@@ -126,6 +126,12 @@ void MillerView::revealFocused() {
   m_revealColumn = m_columns.focused();
   markLayoutDirty();
 }
+void MillerView::setScrollLines(int lines) {
+  m_scrollLines = lines;
+  for (auto& [_, column] : m_views) {
+    column.grid->setScrollLines(lines);
+  }
+}
 void MillerView::suspend() {
   for (auto& [_, column] : m_views) {
     column.grid->setAdapter(nullptr);
@@ -213,6 +219,7 @@ void MillerView::synchronize() {
     grid->scrollView().setViewportPaddingH(0);
     grid->scrollView().setViewportPaddingV(4);
     grid->setContentInsetH(luciole::fileListInset(true));
+    grid->setScrollLines(m_scrollLines);
     grid->focusArea()->setRetainsFocusOnPointerRelease(true);
     grid->focusArea()->setTextInputClient(textInputClient);
     grid->focusArea()->setOnFocusGain([this, id] {

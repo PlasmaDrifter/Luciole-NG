@@ -89,6 +89,7 @@ private:
       const luciole::DirectoryEntry& file
   ) const;
   void showOpenInMenu(std::function<std::optional<luciole::Location>()> resolveTarget);
+  void showFolderViewMenu(const luciole::Location& target);
   // Sort fields and order as radios, then the sort toggles.
   std::vector<ContextMenuControlEntry> sortEntries(const luciole::ActionRequest& request) const;
   std::vector<ContextMenuControlEntry> groupEntries(const luciole::ActionRequest& request) const;

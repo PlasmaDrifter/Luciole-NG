@@ -51,7 +51,7 @@ namespace luciole {
       m_readOnly = readOnly;
     }
     void setGridIconSize(float size) { m_gridIconSize = size; }
-    // List and Columns rows; 0 keeps the view's default size.
+    // List, Compact, and Columns rows; 0 keeps the view's default size.
     void setRowIconSize(int size) { m_rowIconSize = size; }
     void setDetailsColumns(DetailsColumns columns) { m_columns = columns; }
     void setDetailsColumnOrder(DetailsColumnOrder order) { m_columnOrder = order; }
@@ -61,6 +61,7 @@ namespace luciole {
     // Scene bounds of `id`'s filename label when bound to a live tile. `singleLineHeight` bounds wrapped grid labels
     // to their first line so an inline single-line editor stays aligned to the top baseline.
     std::optional<LayoutRect> entryNameRect(EntryId id, float singleLineHeight = 0.0F) const;
+    float itemPreferredWidth(std::size_t index, Renderer& renderer) const override;
 
   private:
     struct TileState {
@@ -103,6 +104,13 @@ namespace luciole {
     std::vector<EntryId> m_areaRows;
     std::unordered_set<EntryId> m_areaBaseline;
     std::uint64_t m_areaGeneration = 0;
+    mutable std::uint64_t m_compactWidthVisit = 0;
+    mutable std::uint64_t m_compactWidthGeneration = 0;
+    mutable std::uint64_t m_compactWidthProjection = 0;
+    mutable std::uint64_t m_compactWidthTextGeneration = 0;
+    mutable int m_compactWidthIconSize = -1;
+    mutable ViewDensity m_compactWidthDensity = ViewDensity::Compact;
+    mutable std::vector<float> m_compactWidths;
     bool m_areaSelection = false;
     bool m_areaToggle = false;
     std::unordered_map<const Node*, TileState> m_tiles;

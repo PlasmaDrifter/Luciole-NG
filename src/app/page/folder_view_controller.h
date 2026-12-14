@@ -3,6 +3,9 @@
 #include "fs/location.h"
 #include "model/directory_options.h"
 
+#include <memory>
+#include <optional>
+
 class PageContext;
 
 namespace luciole {
@@ -25,6 +28,8 @@ public:
   // The current folder has its own sort or view mode.
   bool customized() const;
   bool sortCustomized() const;
+  std::optional<luciole::ViewMode> modeFor(const luciole::Location& folder) const;
+  void applyModeToFolder(const luciole::Location& folder, luciole::ViewMode mode, bool recursive);
   // Saves `sort` as the current folder's. False when per-folder views are off or no folder is open: the change is
   // then the default's.
   bool saveSort(const luciole::SortOptions& sort);
@@ -45,4 +50,5 @@ private:
   luciole::FolderViewService* m_views;
   luciole::BrowserController& m_browser;
   luciole::MillerColumns& m_miller;
+  std::shared_ptr<int> m_lifetime = std::make_shared<int>(0);
 };

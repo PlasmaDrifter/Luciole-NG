@@ -27,6 +27,7 @@ namespace luciole {
     // Hidden also when GVfs serves no recent:// files.
     void setShowRecent(bool showRecent);
     void setShowTrash(bool showTrash);
+    void setDriveOrder(std::vector<std::string> order);
     void setHighlightOpacities(double highlightOpacity, double hoverOpacity);
     void setChangedCallback(std::function<void()> callback) { m_changed = std::move(callback); }
     void invalidate();
@@ -64,6 +65,7 @@ namespace luciole {
     void setDriveOpenCallback(std::function<void(const std::string&)> callback);
     void setDriveRemoveCallback(std::function<void(const std::string&)> callback);
     void setDriveContextCallback(std::function<void(const std::string&, float, float)> callback);
+    void setDriveOrderCallback(std::function<void(std::vector<std::string>)> callback);
     InputArea* focusArea(const Location& location) const;
     std::optional<Bookmark> folderAt(float x, float y) const;
     // Drop targets reserve row edges for pin insertion and reordering; navigation uses the whole row.
@@ -91,6 +93,7 @@ namespace luciole {
     };
     struct DriveRow {
       std::string key;
+      DriveKind kind = DriveKind::Local;
       std::optional<Location> root;
       std::string label;
       Button* button = nullptr;
@@ -100,6 +103,10 @@ namespace luciole {
       bool selected = false;
     };
     void rebuild();
+    std::vector<const Drive*> orderedDrives(DriveKind kind) const;
+    std::optional<std::size_t> driveDropTarget(DriveKind kind, float sceneY) const;
+    void showDriveIndicator(DriveKind kind, std::optional<std::size_t> targetSlot);
+    void commitDriveReorder(const std::string& key, DriveKind kind, std::size_t targetSlot);
     SeparatorRow addSeparatorRow(std::size_t before);
     // The row a dragged separator at scene `y` would sit in front of, if it can go there.
     std::optional<std::size_t> separatorTarget(float y) const;
@@ -144,11 +151,22 @@ namespace luciole {
       std::optional<std::size_t> target;
     };
     std::optional<SeparatorDrag> m_separatorDrag;
+    struct DriveDrag {
+      std::string key;
+      DriveKind kind = DriveKind::Local;
+      float pressX = 0;
+      float pressY = 0;
+      bool moved = false;
+      std::optional<std::size_t> targetSlot;
+    };
+    std::optional<DriveDrag> m_driveDrag;
+    std::vector<std::string> m_driveOrder;
     Box* m_separatorIndicator = nullptr;
     std::function<void(const Bookmark&)> m_drag;
     std::function<void(const Bookmark&)> m_rename;
     std::function<void(const std::string&)> m_driveOpen;
     std::function<void(const std::string&)> m_driveRemove;
     std::function<void(const std::string&, float, float)> m_driveContext;
+    std::function<void(std::vector<std::string>)> m_driveOrderChanged;
   };
 } // namespace luciole

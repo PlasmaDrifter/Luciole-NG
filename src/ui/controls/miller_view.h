@@ -17,6 +17,7 @@ public:
   void loadVisible();
   void suspend();
   void revealFocused();
+  void setScrollLines(int lines);
   void scrollBy(float delta) { scroll(m_offset + delta); }
   bool resizing() const { return m_resizing.has_value(); }
   VirtualGridView* focusedView() const;
@@ -72,4 +73,5 @@ private:
   bool m_resizeFixedWidth = false;
   float m_layoutWidth = 0;
   std::optional<luciole::EntryId> m_renamingEntry;
+  int m_scrollLines = 0;
 };

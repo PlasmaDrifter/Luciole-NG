@@ -3,6 +3,8 @@
 #include "ui/browser/file_view.h"
 #include "ui/browser/file_view_metrics.h"
 #include "ui/controls/label.h"
+#include "ui/controls/scroll_view.h"
+#include "ui/controls/virtual_grid_view.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -147,9 +149,98 @@ namespace {
     }
     TEST_CHECK(wrapped);
   }
+
+  void testCompactColumnMajorLayout() {
+    TextRenderer renderer;
+    luciole::BrowserController browser({}, false);
+    luciole::FileIconCache icons;
+    luciole::ThumbnailService thumbnails;
+    const auto modifiers = [] { return 0U; };
+    const auto showFocus = [] { return false; };
+    luciole::FileViewAdapter listAdapter(browser, icons, thumbnails, luciole::ViewMode::List, modifiers, showFocus);
+    luciole::FileViewAdapter compactAdapter(browser, icons, thumbnails, luciole::ViewMode::Compact, modifiers, showFocus);
+    luciole::FileViewAdapter gridAdapter(browser, icons, thumbnails, luciole::ViewMode::Grid, modifiers, showFocus);
+
+    std::vector<luciole::DirectoryEntry> entries;
+    const std::vector<std::string> names = {
+        "a.txt", "b.txt", "c.txt", "d.txt", "very_long_document_name_in_second_column.pdf", "f.txt"
+    };
+    for (std::size_t i = 0; i < names.size(); ++i) {
+      entries.push_back(
+          {.id = static_cast<luciole::EntryId>(i + 1),
+           .place = luciole::Location::fromPath("/fixture/" + names[i]),
+           .name = names[i],
+           .type = luciole::FileType::Regular,
+           .size = 1024,
+           .modifiedSeconds = 12345}
+      );
+    }
+    browser.model().applySnapshot(
+        {.generation = 1,
+         .location = luciole::Location::fromPath("/fixture"),
+         .status = luciole::DirectoryStatus::Ready,
+         .entries = entries,
+         .error = {},
+         .monitorError = {}}
+    );
+
+    VirtualGridView view;
+    view.setSize(400.0F, 130.0F);
+    view.setCellHeight(36.0F);
+    view.setMinCellWidth(120.0F);
+    view.setRowGap(2.0F);
+    view.setColumnGap(8.0F);
+
+    // Switching across List -> Compact -> Grid -> Compact adapters must safely retire pooled tiles.
+    view.setAdapter(&listAdapter);
+    view.layout(renderer);
+    view.setFlow(VirtualGridFlow::ColumnMajorHorizontal);
+    view.setAdapter(&compactAdapter);
+    view.layout(renderer);
+    view.setFlow(VirtualGridFlow::RowMajorVertical);
+    view.setAdapter(&gridAdapter);
+    view.layout(renderer);
+    view.setFlow(VirtualGridFlow::ColumnMajorHorizontal);
+    view.setAdapter(&compactAdapter);
+    view.layout(renderer);
+
+    // 130px height with 36px rows and 2px row gaps fits 3 rows per column -> 2 columns of 3 items.
+    const auto r0 = view.itemRect(0);
+    const auto r1 = view.itemRect(1);
+    const auto r3 = view.itemRect(3);
+    const auto r4 = view.itemRect(4);
+    TEST_CHECK(r0.has_value() && r1.has_value() && r3.has_value() && r4.has_value());
+    TEST_CHECK(r1->x == r0->x && r1->y > r0->y);
+    TEST_CHECK(r3->x > r0->x + r0->width);
+    TEST_CHECK(r4->x == r3->x && r4->y > r3->y);
+    // Second column holds the long filename, so its width must exceed the short first column.
+    TEST_CHECK(r4->width > r0->width);
+    TEST_CHECK(view.scrollView().orientation() == ScrollOrientation::Horizontal);
+    TEST_CHECK(view.verticalIndex(0, 1) == 1);
+    TEST_CHECK(view.horizontalIndex(0, 1) == 3);
+    TEST_CHECK(view.horizontalIndex(4, -1) == 1);
+    TEST_CHECK(view.itemAtScene(r1->x + 12.0F, r1->y + 12.0F) == std::optional<std::size_t>{1});
+    TEST_CHECK(!view.itemAtScene(r0->x + 12.0F, r0->y + r0->height + 1.0F).has_value());
+
+    // Re-sorting moves the long filename into column 0 and must invalidate cached compact widths.
+    browser.model().setSort({.field = luciole::SortField::Name, .descending = true});
+    view.notifyDataChanged();
+    view.layout(renderer);
+    const auto reversed0 = view.itemRect(0);
+    const auto reversed3 = view.itemRect(3);
+    TEST_CHECK(reversed0.has_value() && reversed3.has_value());
+    TEST_CHECK(reversed0->width > reversed3->width);
+
+    // Font scale changes must invalidate cached compact widths and horizontal column plans.
+    renderer.setTextScale(1.5F);
+    view.layout(renderer);
+    const auto scaled0 = view.itemRect(0);
+    TEST_CHECK(scaled0.has_value() && scaled0->width >= reversed0->width);
+  }
 } // namespace
 
 int main() {
   testTextInsideHighlight();
+  testCompactColumnMajorLayout();
   std::println("file grid layout checks passed");
 }

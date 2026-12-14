@@ -337,9 +337,15 @@ private:
 
   void cancelDrag() override;
 
-  void setViewMode(luciole::ViewMode mode);
+  void setViewMode(luciole::ViewMode mode) override;
   void showViewMode(luciole::ViewMode mode) override;
+  std::optional<luciole::ViewMode> folderViewModeFor(const luciole::Location& folder) const override;
+  void applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) override;
   void applyViewMode();
+  void applyRegularListGeometry();
+  template <typename Fn>
+  void forEachRegularAdapter(Fn&& fn);
+  void cancelRegularAdapters();
   float gridHeight() const;
   // Sets the default sort of every controller; folders with their own keep it.
   void applySort(luciole::SortOptions options);
@@ -445,6 +451,7 @@ private:
   std::uint64_t m_thumbnailRevision = 0;
   std::uint64_t m_thumbnailContext = 0;
   luciole::FileViewAdapter m_listAdapter;
+  luciole::FileViewAdapter m_compactAdapter;
   luciole::FileViewAdapter m_gridAdapter;
   luciole::ViewPreferenceWriter& m_preferences;
   luciole::BrowserSettings m_savedSettings;

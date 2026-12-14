@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 
 namespace luciole {
@@ -24,6 +25,7 @@ namespace luciole {
     std::optional<FolderView> lookup(const Location& location) const;
     void setSort(const Location& location, SortOptions sort);
     void setMode(const Location& location, ViewMode mode);
+    void setModeBatch(std::span<const Location> locations, ViewMode mode);
     void setGridIconSize(const Location& location, int size);
     void setListIconSize(const Location& location, int size);
     void reset(const Location& location);

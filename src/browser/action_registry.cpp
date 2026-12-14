@@ -508,6 +508,11 @@ namespace {
        .glyph = "layout-grid",
        .keybind = K::ViewGrid,
        .rule = [](const C& c, const R&) { return checked(c.viewMode == luciole::ViewMode::Grid); }},
+      {.action = A::Compact,
+       .labelKey = "actions.view.compact",
+       .glyph = "columns-2",
+       .keybind = K::ViewCompact,
+       .rule = [](const C& c, const R&) { return checked(c.viewMode == luciole::ViewMode::Compact); }},
       {.action = A::List,
        .labelKey = "actions.view.list",
        .glyph = "layout-list",
@@ -1032,6 +1037,7 @@ bool luciole::chooserAction(BrowserAction action) {
   case A::EditLocation:
   case A::Search:
   case A::Grid:
+  case A::Compact:
   case A::List:
   case A::Miller:
   case A::ShowHidden:
@@ -1136,6 +1142,7 @@ bool luciole::recentAction(BrowserAction action) {
   case A::EditLocation:
   case A::Search:
   case A::Grid:
+  case A::Compact:
   case A::List:
   case A::Miller:
   case A::ShowHidden:

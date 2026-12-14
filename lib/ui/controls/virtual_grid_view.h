@@ -20,6 +20,8 @@ class ScrollView;
 class Box;
 struct ScrollViewState;
 
+enum class VirtualGridFlow : std::uint8_t { RowMajorVertical, ColumnMajorHorizontal };
+
 struct VirtualGridDecorationLayout {
   std::size_t firstIndex = 0, itemCount = 0, columns = 0;
   float cellWidth = 0, cellHeight = 0, columnGap = 0, rowGap = 0;
@@ -74,6 +76,8 @@ public:
 
   // Optional tooltip for the item under the pointer.
   virtual std::string itemTooltip(std::size_t /*index*/) const { return {}; }
+  // Optional natural cell width for variable-width column-major flows; < 0 uses minCellWidth.
+  virtual float itemPreferredWidth(std::size_t /*index*/, Renderer& /*renderer*/) const { return -1.0F; }
 
   // Optional bounds, relative to a cell, for anchoring the item or hovered
   // overlay tooltip.
@@ -160,6 +164,8 @@ public:
   void notifyItemChanged(std::size_t index);
 
   void setColumns(std::size_t columns); // 0 = auto from minCellWidth.
+  void setFlow(VirtualGridFlow flow);
+  VirtualGridFlow flow() const noexcept { return m_flow; }
   void setMinCellWidth(float width);    // Used when columns == 0.
   void setCellHeight(float height);     // Required unless squareCells is set.
   void setSquareCells(bool square);     // Cell height tracks cell width.
@@ -205,10 +211,12 @@ public:
   // section rows. A page step uses the viewport height, including headers; item
   // indices never include headers or empty trailing cells.
   std::size_t verticalIndex(std::size_t index, int direction, bool page = false) const noexcept;
+  std::size_t horizontalIndex(std::size_t index, int direction) const noexcept;
 
   void setOnSelectionChanged(std::function<void(std::optional<std::size_t>)> callback);
 
   ScrollView& scrollView() noexcept { return *m_scroll; }
+  void setScrollLines(int lines) noexcept;
   void cancelPointerGesture();
   void scrollDuringDrag(float delta) {
     m_externalDragScrollDelta += delta;
@@ -237,6 +245,17 @@ private:
   std::size_t visualCol(std::size_t col) const noexcept { return Style::rtl() ? m_layoutColumns - 1 - col : col; }
   void setOverlayHoveredForIndex(std::size_t index, bool hovered);
   void updateTooltipAnchor(std::size_t slot, std::size_t index, bool overlayHovered);
+  void updateScrollWheelStep() noexcept;
+  void ensurePoolSize(std::size_t desiredPoolSize);
+  void bindPoolTile(
+      Renderer& renderer, std::size_t slot, std::size_t logicalIndex, float x, float y, float w, float h,
+      bool isVisible
+  );
+  void retireInactiveSlots(Renderer& renderer, const std::vector<bool>& slotActive);
+  void doLayoutColumnMajor(Renderer& renderer);
+  std::optional<std::size_t> horizontalColumnForIndex(std::size_t index) const noexcept;
+  float horizontalColumnLeft(std::size_t col) const noexcept;
+  bool itemBoundsLocal(std::size_t index, float& left, float& top, float& width, float& height) const noexcept;
   void updateAreaSelection(float localX, float localY);
   void updateAreaScroll();
   void stopAreaScroll();
@@ -257,6 +276,7 @@ private:
   std::vector<bool> m_slotBoundOverlayHovered;
 
   std::size_t m_columns = 0;
+  VirtualGridFlow m_flow = VirtualGridFlow::RowMajorVertical;
   float m_minCellWidth = 96.0F;
   float m_horizontalWidth = 0.0F;
   float m_horizontalOffset = 0.0F;
@@ -268,6 +288,7 @@ private:
   std::size_t m_overscanRows = 2;
   std::uint32_t m_itemCursorShape = 0;
   float m_scale = 1.0F;
+  int m_scrollLines = 0;
 
   std::optional<std::size_t> m_selectedIndex;
   std::optional<std::size_t> m_hoveredIndex;
@@ -289,6 +310,24 @@ private:
     Node* decoration = nullptr;
   };
   std::vector<SectionNodes> m_sectionNodes;
+  struct HorizontalColumn {
+    std::size_t firstIndex = 0;
+    std::size_t count = 0;
+    float left = 0.0F;
+    float width = 0.0F;
+  };
+  std::vector<HorizontalColumn> m_horizontalColumns;
+  std::size_t m_rowsPerColumn = 1;
+  std::size_t m_horizontalPoolRows = 0;
+  std::size_t m_horizontalPageItems = 1;
+  bool m_horizontalPlanDirty = true;
+  bool m_horizontalPlanReserveGutter = false;
+  float m_horizontalPlanWidth = -1.0F;
+  float m_horizontalPlanInnerH = -1.0F;
+  float m_horizontalPlanViewportH = 0.0F;
+  float m_horizontalPlanVirtualWidth = 0.0F;
+  std::uint64_t m_horizontalPlanTextGen = 0;
+  std::size_t m_horizontalPlanItemCount = 0;
   bool m_pendingScrollToIndex = false;
   bool m_pendingScrollAlignTop = false;
   float m_pendingScrollWithinRow = 0;

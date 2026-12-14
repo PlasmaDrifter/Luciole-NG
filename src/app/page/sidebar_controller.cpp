@@ -82,6 +82,7 @@ void SidebarController::load(const luciole::BrowserSettings& settings) {
   m_showTrash = settings.showTrash;
   m_highlightOpacity = settings.highlightOpacity;
   m_hoverOpacity = settings.hoverOpacity;
+  m_driveOrder = settings.driveOrder;
   m_showToggle = settings.showSidebarButton;
 }
 
@@ -126,6 +127,12 @@ void SidebarController::applySettings(
     m_hoverOpacity = settings.hoverOpacity;
     if (m_places) {
       m_places->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
+    }
+  }
+  if (force || before.driveOrder != settings.driveOrder) {
+    m_driveOrder = settings.driveOrder;
+    if (m_places) {
+      m_places->setDriveOrder(m_driveOrder);
     }
   }
   if (force || before.sidebarWidth != settings.sidebarWidth) {
@@ -232,6 +239,7 @@ void SidebarController::configureCallbacks() {
   m_places->setShowNetwork(m_showNetwork);
   m_places->setShowRecent(m_showRecent);
   m_places->setShowTrash(m_showTrash);
+  m_places->setDriveOrder(m_driveOrder);
   m_places->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
   m_places->setOpenCallback([this](const luciole::Location& location) {
     m_page.setActionMessage({});
@@ -253,6 +261,10 @@ void SidebarController::configureCallbacks() {
   m_places->setDriveOpenCallback([this](const std::string& key) { openDrive(key); });
   m_places->setDriveRemoveCallback([this](const std::string& key) { removeDrive(key); });
   m_places->setDriveContextCallback([this](const std::string& key, float x, float y) { openDriveMenu(key, x, y); });
+  m_places->setDriveOrderCallback([this](std::vector<std::string> order) {
+    m_driveOrder = order;
+    m_preferences.submit({{luciole::BrowserPreference::DriveOrder, std::move(order)}});
+  });
 }
 
 void SidebarController::openDrive(const std::string& key) {

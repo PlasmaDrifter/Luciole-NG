@@ -29,7 +29,7 @@ namespace luciole {
   inline constexpr std::array<int, 6> kDiskUsageLimits{10000, 100000, 1000000, 2000000, 10000000, 0};
   inline constexpr int kDefaultDiskUsageLimit = 2000000;
   constexpr std::size_t diskUsageItemLimit(int setting) { return folderSizeItemLimit(setting); }
-  enum class ViewMode : std::uint8_t { List, Grid, Miller };
+  enum class ViewMode : std::uint8_t { List, Compact, Grid, Miller };
   enum class ViewDensity : std::uint8_t { Compact, Comfortable };
   enum class FilenameTruncation : std::uint8_t { Middle, End };
   enum class DateFormat : std::uint8_t { Iso, Friendly, Relative };
@@ -268,8 +268,8 @@ namespace luciole {
     bool operator==(const SortOptions&) const = default;
   };
 
-  // A folder's own sort, view mode and icon sizes; an unset field follows the global default. The mode is List or
-  // Grid: column view is a window-wide mode.
+  // A folder's own sort, view mode and icon sizes; an unset field follows the global default. The mode is List,
+  // Compact, or Grid: column view is a window-wide mode.
   struct FolderView {
     std::optional<SortOptions> sort;
     std::optional<ViewMode> mode;

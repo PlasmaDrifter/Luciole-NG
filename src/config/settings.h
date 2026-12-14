@@ -71,6 +71,9 @@ namespace luciole {
     bool showNetwork = true;
     bool showRecent = true;
     bool showTrash = true;
+    std::vector<std::string> driveOrder;
+    // Mouse wheel lines scrolled per notch in file views.
+    int scrollLines = 2;
     // Add the files Luciole opens or chooses to the recent list other applications share.
     bool rememberRecent = true;
     bool expandableFolders = false;
@@ -177,6 +180,8 @@ namespace luciole {
     ShowNetwork,
     ShowRecent,
     ShowTrash,
+    DriveOrder,
+    ScrollLines,
     RememberRecent,
     ExpandableFolders,
     CalculateFolderSizes,
@@ -312,6 +317,8 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowNetwork{Id::ShowNetwork};
     static constexpr PreferenceKey<bool> ShowRecent{Id::ShowRecent};
     static constexpr PreferenceKey<bool> ShowTrash{Id::ShowTrash};
+    static constexpr PreferenceKey<std::vector<std::string>> DriveOrder{Id::DriveOrder};
+    static constexpr PreferenceKey<int> ScrollLines{Id::ScrollLines};
     static constexpr PreferenceKey<bool> RememberRecent{Id::RememberRecent};
     static constexpr PreferenceKey<bool> ExpandableFolders{Id::ExpandableFolders};
     static constexpr PreferenceKey<bool> CalculateFolderSizes{Id::CalculateFolderSizes};
@@ -385,7 +392,8 @@ namespace luciole {
     std::variant<
         std::monostate, bool, int, double, SortField, Grouping, ViewMode, ViewDensity, FilenameTruncation, DateFormat,
         TimeFormat, DetailsColumnOrder, ToolbarOrder, ActivationMode, TypingMode, DropAction, ThumbnailPolicy,
-        ChooserStartFolder, ColorScheme, ThemePreset, OperationsButton, std::string, KeybindConfig>
+        ChooserStartFolder, ColorScheme, ThemePreset, OperationsButton, std::string, std::vector<std::string>,
+        KeybindConfig>
         m_value;
   };
 

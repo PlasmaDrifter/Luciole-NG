@@ -72,4 +72,5 @@ namespace luciole {
   inline float fileRowHeight(BrowsePresentation presentation, bool context, float iconSize) {
     return iconSize + (presentation.density == ViewDensity::Comfortable ? 16.0F : 8.0F) + (context ? 16.0F : 0.0F);
   }
+  inline float compactCellMinWidth(float iconSize) { return std::max(200.0F, iconSize + 172.0F); }
 } // namespace luciole
