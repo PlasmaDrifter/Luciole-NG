@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/controls/button.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/roving_list_nav.h"
 #include "ui/palette.h"
@@ -42,6 +43,7 @@ public:
   void setEnabled(bool enabled);
   void setSurfaceOpacity(float opacity);
   void setSurfaceRole(ColorRole role);
+  void setSelectedPalette(Button::ButtonPalette selectedPalette);
   bool enabled() const noexcept { return m_enabled; }
 
   // When true, each segment gets flexGrow 1 so the group fills the available width (e.g. full bar).
@@ -76,4 +78,5 @@ private:
   ColorRole m_surfaceRole = ColorRole::SurfaceContainer;
   bool m_enabled = true;
   bool m_radiiMirrored = false;
+  std::optional<Button::ButtonPalette> m_selectedPalette;
 };

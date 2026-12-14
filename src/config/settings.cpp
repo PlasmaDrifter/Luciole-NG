@@ -523,9 +523,17 @@ namespace {
           {between<luciole::kMinSidebarWidth, luciole::kMaxSidebarWidth>,
            "expected integer sidebar width from 160 to 400"}
       ),
+      describe(
+          P::SidebarDensity, "sidebar_density", [](S& s) -> auto& { return s.sidebarDensity; }, {kDensities}
+      ),
+      describe(
+          P::SidebarScale, "sidebar_scale", [](S& s) -> auto& { return s.sidebarScale; },
+          {between<75, 200>, "expected integer sidebar scale from 75 to 200"}
+      ),
       describe(P::ShowSidebar, "show_sidebar", [](S& s) -> auto& { return s.showSidebar; }),
       describe(P::SidebarTree, "sidebar_tree", [](S& s) -> auto& { return s.sidebarTree; }),
       describe(P::ShowDrives, "show_drives", [](S& s) -> auto& { return s.showDrives; }),
+      describe(P::ShowRemote, "show_remote", [](S& s) -> auto& { return s.showRemote; }),
       describe(P::ShowNetwork, "show_network", [](S& s) -> auto& { return s.showNetwork; }),
       describe(P::ShowRecent, "show_recent", [](S& s) -> auto& { return s.showRecent; }),
       describe(P::ShowTrash, "show_trash", [](S& s) -> auto& { return s.showTrash; }),

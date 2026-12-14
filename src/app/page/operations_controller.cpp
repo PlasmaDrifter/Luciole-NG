@@ -12,6 +12,7 @@
 #include "ui/controls/operations_view.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/dialogs/dialog_chrome.h"
+#include "ui/palette_file.h"
 #include "wayland/popup_surface.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -52,6 +53,12 @@ std::unique_ptr<Button> OperationsController::buildButton() {
 void OperationsController::setButtonMode(luciole::OperationsButton mode) {
   if (std::exchange(m_buttonMode, mode) != mode) {
     markDirty();
+  }
+}
+
+void OperationsController::setHighlightOpacities(double highlightOpacity, double hoverOpacity) {
+  if (m_button) {
+    m_button->setCustomPalette(luciole::ghostHighlightPalette(highlightOpacity, hoverOpacity));
   }
 }
 

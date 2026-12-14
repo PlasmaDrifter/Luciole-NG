@@ -308,23 +308,30 @@ void luciole::PlacesSidebar::setTrashFull(bool full) {
   }
 }
 void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
+  const auto metrics = luciole::sideListMetrics(m_compact, m_scalePercent);
   auto palette = luciole::ghostHighlightPalette(m_highlightOpacity, m_hoverOpacity);
   palette.pressed = palette.selected.value_or(palette.hover);
   auto button = ui::button(
       {.glyph = luciole::driveGlyph(drive),
-       .glyphSize = luciole::kSideListGlyphSize,
-       .controlHeight = luciole::kSideListRowHeight,
+       .glyphSize = metrics.glyphSize,
+       .controlHeight = metrics.rowHeight,
        .contentAlign = ButtonContentAlign::Start,
        .variant = ButtonVariant::Ghost,
        .customPalette = palette,
-       .paddingH = luciole::kSideListRowPaddingH,
-       .gap = luciole::kSideListRowGap}
+       .paddingH = metrics.rowPaddingH,
+       .gap = metrics.rowGap}
   );
   auto* raw = button.get();
   raw->setDirection(FlexDirection::Horizontal);
   // The row's own label, so long names lose their middle as in GNOME Files; Button ellipsizes its label's end.
   auto* name = static_cast<Label*>(raw->addChild(
-      ui::label({.text = drive.label, .maxLines = 1, .ellipsize = TextEllipsize::Middle, .flexGrow = 1.0F})
+      ui::label(
+          {.text = drive.label,
+           .fontSize = metrics.fontSize,
+           .maxLines = 1,
+           .ellipsize = TextEllipsize::Middle,
+           .flexGrow = 1.0F}
+      )
   ));
   name->setUseMarkup(false);
   raw->setTooltip(driveTooltip(drive));
@@ -366,7 +373,7 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
   Glyph* eject = nullptr;
   if (drive.removal != DriveRemoval::None) {
     eject = static_cast<Glyph*>(
-        raw->addChild(ui::glyph({.glyph = "player-eject", .glyphSize = luciole::kSideListGlyphSize}))
+        raw->addChild(ui::glyph({.glyph = "player-eject", .glyphSize = metrics.glyphSize}))
     );
   }
   struct EjectPointer {
@@ -472,13 +479,14 @@ luciole::PlacesSidebar::SeparatorRow luciole::PlacesSidebar::addSeparatorRow(std
   // A short ghost button around the line, so it highlights on hover, can be right-clicked and dragged. A heading
   // goes under the line in the caption style of "Places" and "Drives", and lines up with them, without the row
   // padding.
+  const auto metrics = luciole::sideListMetrics(m_compact, m_scalePercent);
   const auto heading = m_pins.separatorHeading(before);
   auto button = ui::button(
-      {.controlHeight = heading.empty() ? std::optional<float>{13.0F} : std::nullopt,
+      {.controlHeight = heading.empty() ? std::optional<float>{metrics.separatorHeight} : std::nullopt,
        .contentAlign = ButtonContentAlign::Start,
        .variant = ButtonVariant::Ghost,
        .paddingV = heading.empty() ? std::optional<float>{} : 0.0F,
-       .paddingH = heading.empty() ? luciole::kSideListRowPaddingH : 0.0F}
+       .paddingH = heading.empty() ? metrics.rowPaddingH : 0.0F}
   );
   auto* raw = button.get();
   raw->setDirection(heading.empty() ? FlexDirection::Horizontal : FlexDirection::Vertical);
@@ -509,9 +517,9 @@ luciole::PlacesSidebar::SeparatorRow luciole::PlacesSidebar::addSeparatorRow(std
     raw->addChild(
         ui::label(
             {.text = heading,
-             .fontSize = Style::fontSizeCaption,
+             .fontSize = metrics.headingFontSize,
              .fontWeight = FontWeight::SemiBold,
-             .height = 24.0F,
+             .height = metrics.headingHeight,
              .maxLines = 1,
              .ellipsize = TextEllipsize::End}
         )
@@ -587,19 +595,20 @@ void luciole::PlacesSidebar::showSeparatorIndicator(std::optional<std::size_t> t
 void luciole::PlacesSidebar::addRow(
     const Bookmark& bookmark, const std::string& glyph, std::optional<std::size_t> index
 ) {
+  const auto metrics = luciole::sideListMetrics(m_compact, m_scalePercent);
   const bool hasColor = !bookmark.iconColor.empty() && !bookmarkIconColorProblem(bookmark.iconColor);
   auto palette = luciole::ghostHighlightPalette(m_highlightOpacity, m_hoverOpacity);
   palette.pressed = palette.selected.value_or(palette.hover);
   auto button = ui::button(
       {.text = bookmark.label,
        .glyph = hasColor ? std::nullopt : std::optional<std::string>{glyph},
-       .glyphSize = hasColor ? std::nullopt : std::optional<float>{luciole::kSideListGlyphSize},
-       .controlHeight = luciole::kSideListRowHeight,
+       .glyphSize = hasColor ? std::nullopt : std::optional<float>{metrics.glyphSize},
+       .controlHeight = metrics.rowHeight,
        .contentAlign = ButtonContentAlign::Start,
        .variant = ButtonVariant::Ghost,
        .customPalette = palette,
-       .paddingH = luciole::kSideListRowPaddingH,
-       .gap = luciole::kSideListRowGap,
+       .paddingH = metrics.rowPaddingH,
+       .gap = metrics.rowGap,
        .onClick = [this, location = bookmark.location] {
          if (m_open) {
            m_open(location);
@@ -615,13 +624,14 @@ void luciole::PlacesSidebar::addRow(
             {.align = FlexAlign::Center},
             ui::glyph(
                 {.glyph = glyph,
-                 .glyphSize = luciole::kSideListGlyphSize,
+                 .glyphSize = metrics.glyphSize,
                  .color = fixedColorSpec(hex(bookmark.iconColor))}
             )
         )
     );
   }
   raw->setDirection(FlexDirection::Horizontal);
+  raw->label()->setFontSize(metrics.fontSize);
   raw->label()->setUseMarkup(false);
   raw->setTooltip(locationEditText(bookmark.location));
   raw->inputArea()->setTabFocusKey("place:" + bookmark.location.uri());
@@ -708,6 +718,25 @@ void luciole::PlacesSidebar::setTreeEnabled(bool enabled) {
     invalidate();
   }
 }
+void luciole::PlacesSidebar::setCompact(bool compact) {
+  if (std::exchange(m_compact, compact) != compact) {
+    const auto metrics = luciole::sideListMetrics(m_compact, m_scalePercent);
+    m_scroll->setViewportPaddingV(metrics.viewportPaddingV);
+    m_scroll->content()->setGap(metrics.listGap);
+    if (m_tree) {
+      m_tree->setCompact(m_compact);
+    }
+    invalidate();
+  }
+}
+void luciole::PlacesSidebar::setScalePercent(int scalePercent) {
+  if (std::exchange(m_scalePercent, scalePercent) != scalePercent) {
+    if (m_tree) {
+      m_tree->setScalePercent(m_scalePercent);
+    }
+    invalidate();
+  }
+}
 void luciole::PlacesSidebar::setShowHidden(bool showHidden) {
   if (std::exchange(m_showHidden, showHidden) != showHidden && m_tree) {
     m_tree->sync(m_current, showHidden);
@@ -715,6 +744,11 @@ void luciole::PlacesSidebar::setShowHidden(bool showHidden) {
 }
 void luciole::PlacesSidebar::setShowDrives(bool showDrives) {
   if (std::exchange(m_showDrives, showDrives) != showDrives) {
+    invalidate();
+  }
+}
+void luciole::PlacesSidebar::setShowRemote(bool showRemote) {
+  if (std::exchange(m_showRemote, showRemote) != showRemote) {
     invalidate();
   }
 }
@@ -860,6 +894,8 @@ void luciole::PlacesSidebar::rebuild() {
     if (!m_tree) {
       auto tree = std::make_unique<SidebarTreeView>();
       m_tree = tree.get();
+      tree->setCompact(m_compact);
+      tree->setScalePercent(m_scalePercent);
       tree->open = [this](const Location& location) {
         if (m_open) {
           m_open(location);
@@ -896,15 +932,20 @@ void luciole::PlacesSidebar::rebuild() {
     }
     // Explicit expansion can activate an idle system automount through DirectorySession.
     std::vector<Drive> drives;
-    if (m_showDrives) {
-      for (const auto section : {DriveKind::Local, DriveKind::Removable, DriveKind::Network}) {
-        for (const auto* drive : orderedDrives(section)) {
-          const auto& target = drive->activation ? drive->activation : drive->root;
-          if (target && !m_pins.contains(*target)) {
-            drives.push_back(*drive);
-          }
+    const auto collect = [&](DriveKind section) {
+      for (const auto* drive : orderedDrives(section)) {
+        const auto& target = drive->activation ? drive->activation : drive->root;
+        if (target && !m_pins.contains(*target)) {
+          drives.push_back(*drive);
         }
       }
+    };
+    if (m_showDrives) {
+      collect(DriveKind::Local);
+      collect(DriveKind::Removable);
+    }
+    if (m_showRemote) {
+      collect(DriveKind::Network);
     }
     m_tree->setRoots(m_pins, drives, m_showRecent, m_showNetwork, m_showTrash, m_trashFull);
     m_tree->sync(m_current, m_showHidden);
@@ -923,15 +964,16 @@ void luciole::PlacesSidebar::rebuild() {
   while (!content->children().empty()) {
     content->removeChild(content->children().back().get());
   }
+  const auto metrics = luciole::sideListMetrics(m_compact, m_scalePercent);
   const auto heading = [&](const std::string& text, Label** out = nullptr) {
     content->addChild(
         ui::label(
             {.out = out,
              .text = text,
-             .fontSize = Style::fontSizeCaption,
+             .fontSize = metrics.headingFontSize,
              .fontWeight = FontWeight::SemiBold,
              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
-             .height = 24.0F}
+             .height = metrics.headingHeight}
         )
     );
   };
@@ -1003,10 +1045,6 @@ void luciole::PlacesSidebar::rebuild() {
       addDriveRow(*drive);
     }
   };
-  if (m_showDrives) {
-    addDriveSection(i18n::tr("sidebar.section.drives"), DriveKind::Local);
-    addDriveSection(i18n::tr("sidebar.section.removable"), DriveKind::Removable);
-  }
   bool remoteHeading = false;
   const auto ensureRemoteHeading = [&] {
     if (!remoteHeading) {
@@ -1021,11 +1059,15 @@ void luciole::PlacesSidebar::rebuild() {
         "network", std::nullopt
     );
   }
-  if (m_showDrives) {
+  if (m_showRemote) {
     for (const auto* drive : orderedDrives(DriveKind::Network)) {
       ensureRemoteHeading();
       addDriveRow(*drive);
     }
+  }
+  if (m_showDrives) {
+    addDriveSection(i18n::tr("sidebar.section.drives"), DriveKind::Local);
+    addDriveSection(i18n::tr("sidebar.section.removable"), DriveKind::Removable);
   }
   if (!m_driveRows.empty()) {
     m_drives.refreshUsage();

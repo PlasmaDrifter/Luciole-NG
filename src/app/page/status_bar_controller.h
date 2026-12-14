@@ -63,9 +63,10 @@ private:
   FileKeyboardController& m_keys;
   std::string m_actionError;
   Timer m_messageTimer;
-  Timer m_chooserLoadingDelay;
+  Timer m_loadingDelay;
   std::uint64_t m_statusContext = 0;
   bool m_contextLoaded = false;
+  bool m_loadingDelayElapsed = false;
   std::optional<std::uint64_t> m_freeBytes;
   Flex* m_pill = nullptr;
   Label* m_message = nullptr;

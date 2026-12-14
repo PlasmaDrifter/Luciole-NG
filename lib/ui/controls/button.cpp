@@ -500,6 +500,14 @@ void Button::setCustomPalette(ButtonPalette customPalette) {
   applyVariant();
 }
 
+void Button::clearCustomPalette() {
+  if (!m_customPalette) {
+    return;
+  }
+  m_customPalette.reset();
+  applyVariant();
+}
+
 void Button::setSurfaceOpacity(float opacity) {
   const float clamped = std::clamp(opacity, 0.0F, 1.0F);
   if (m_surfaceOpacity == clamped) {

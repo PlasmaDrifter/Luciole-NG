@@ -7,6 +7,7 @@
 
 class VirtualGridView;
 class InputArea;
+class Label;
 namespace luciole {
   // The optional virtualized folder hierarchy, rooted in the existing Places destinations.
   class SidebarTreeView final : public Flex {
@@ -19,6 +20,8 @@ namespace luciole {
         bool trashFull
     );
     void setHighlightOpacities(double highlightOpacity, double hoverOpacity);
+    void setCompact(bool compact);
+    void setScalePercent(int scalePercent);
     void sync(std::optional<Location> current, bool showHidden);
     void prepare();
     void releaseLocation(const Location& root) { m_tree.releaseLocation(root); }
@@ -49,11 +52,13 @@ namespace luciole {
     class Adapter;
     friend class Adapter;
     bool key(std::uint32_t sym, std::uint32_t modifiers);
+    void applyMetrics();
     std::optional<Bookmark> bookmark(EntryId id) const;
     DirectoryModel m_model;
     DirectoryTree m_tree{m_model, true};
     std::unique_ptr<Adapter> m_adapter;
     VirtualGridView* m_grid = nullptr;
+    Label* m_heading = nullptr;
     std::optional<Location> m_current;
     std::map<std::string, EntryId> m_rootIds;
     std::map<EntryId, std::size_t> m_pinIndices;
@@ -63,6 +68,8 @@ namespace luciole {
     EntryId m_nextRoot = 1;
     std::size_t m_pinCount = 0;
     double m_highlightOpacity = 1.0, m_hoverOpacity = 1.0;
+    bool m_compact = false;
+    int m_scalePercent = 100;
     bool m_dirty = true, m_reveal = false;
   };
 } // namespace luciole

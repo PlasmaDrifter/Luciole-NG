@@ -152,7 +152,10 @@ private:
   Button* m_toggle = nullptr;
   bool m_showToggle = true;
   bool m_sidebarTree = false;
+  luciole::ViewDensity m_sidebarDensity = luciole::ViewDensity::Comfortable;
+  int m_sidebarScale = 100;
   bool m_showDrives = true;
+  bool m_showRemote = true;
   bool m_showNetwork = true;
   bool m_showRecent = true;
   bool m_showTrash = true;

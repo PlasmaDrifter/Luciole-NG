@@ -45,12 +45,17 @@ namespace {
     void bind(
         const luciole::TreeRowInfo& info, const std::string& text, const std::string& glyphName,
         const std::string& iconColor, bool selected, bool hovered, bool keyboardFocused, float width,
-        double highlightOpacity, double hoverOpacity
+        double highlightOpacity, double hoverOpacity, bool compact, int scalePercent
     ) {
+      const auto metrics = luciole::sideListMetrics(compact, scalePercent);
+      setControlHeight(metrics.rowHeight);
+      setPadding(metrics.rowPaddingH, 0.0F, metrics.rowPaddingH, 0.0F);
+      label()->setFontSize(metrics.fontSize);
       const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + 18.0F;
       m_prefix->setMinWidth(prefix);
       m_prefix->setMaxWidth(prefix);
       m_arrow->setVisible(info.expandable);
+      m_arrow->setGlyphSize(metrics.treeArrowSize);
       m_arrow->setGlyph(info.expanded ? "chevron-down" : Style::rtl() ? "chevron-left" : "chevron-right");
       // Matches the button's label: only a focused current row gets the Secondary fill; focus alone is a ring.
       const auto foreground = keyboardFocused && selected ? ColorRole::OnSecondary
@@ -69,10 +74,11 @@ namespace {
           btnGlyph->setParticipatesInLayout(false);
         }
         m_customGlyph->setGlyph(glyphName);
+        m_customGlyph->setGlyphSize(metrics.glyphSize);
         m_customGlyph->setColor(fixedColorSpec(hex(iconColor)));
       } else {
         setGlyph(glyphName);
-        setGlyphSize(luciole::kSideListGlyphSize);
+        setGlyphSize(metrics.glyphSize);
         if (auto* btnGlyph = Button::glyph()) {
           btnGlyph->setVisible(true);
           btnGlyph->setParticipatesInLayout(true);
@@ -111,7 +117,7 @@ public:
         m_owner.m_tree.row(id), entry->displayName(), glyph == m_owner.m_glyphs.end() ? "folder" : glyph->second,
         color == m_owner.m_iconColors.end() ? std::string{} : color->second,
         m_owner.m_current == entry->navigationLocation(), hovered, keyboardFocused, m_owner.width(),
-        m_owner.m_highlightOpacity, m_owner.m_hoverOpacity
+        m_owner.m_highlightOpacity, m_owner.m_hoverOpacity, m_owner.m_compact, m_owner.m_scalePercent
     );
   }
   std::string itemTooltip(std::size_t index) const override {
@@ -178,7 +184,8 @@ luciole::SidebarTreeView::SidebarTreeView() : m_adapter(std::make_unique<Adapter
   setPadding(8);
   addChild(
       ui::label(
-          {.text = i18n::tr("sidebar.tree.folders"),
+          {.out = &m_heading,
+           .text = i18n::tr("sidebar.tree.folders"),
            .fontSize = Style::fontSizeCaption,
            .fontWeight = FontWeight::SemiBold,
            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
@@ -258,6 +265,29 @@ void luciole::SidebarTreeView::setHighlightOpacities(double highlightOpacity, do
   m_hoverOpacity = hoverOpacity;
   m_dirty = true;
   markLayoutDirty();
+}
+void luciole::SidebarTreeView::applyMetrics() {
+  const auto metrics = luciole::sideListMetrics(m_compact, m_scalePercent);
+  if (m_heading) {
+    m_heading->setFontSize(metrics.headingFontSize);
+    m_heading->setSize(m_heading->width(), metrics.headingHeight);
+  }
+  if (m_grid) {
+    m_grid->setCellHeight(metrics.rowHeight);
+    m_grid->setRowGap(m_compact ? 2.0F : 4.0F);
+  }
+  m_dirty = true;
+  markLayoutDirty();
+}
+void luciole::SidebarTreeView::setCompact(bool compact) {
+  if (std::exchange(m_compact, compact) != compact) {
+    applyMetrics();
+  }
+}
+void luciole::SidebarTreeView::setScalePercent(int scalePercent) {
+  if (std::exchange(m_scalePercent, scalePercent) != scalePercent) {
+    applyMetrics();
+  }
 }
 void luciole::SidebarTreeView::setRoots(
     const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool showTrash,

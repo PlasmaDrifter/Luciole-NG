@@ -65,9 +65,12 @@ namespace luciole {
     int listIconSize = 0;   // 0 keeps kDefaultListIconSize.
     int millerIconSize = 0; // 0 keeps the density's Columns icon size.
     int sidebarWidth = kDefaultSidebarWidth;
+    ViewDensity sidebarDensity = ViewDensity::Comfortable;
+    int sidebarScale = 100;
     bool showSidebar = true;
     bool sidebarTree = false;
     bool showDrives = true;
+    bool showRemote = true;
     bool showNetwork = true;
     bool showRecent = true;
     bool showTrash = true;
@@ -176,9 +179,12 @@ namespace luciole {
     ShowEmblems,
     SelectionGutters,
     SidebarWidth,
+    SidebarDensity,
+    SidebarScale,
     ShowSidebar,
     SidebarTree,
     ShowDrives,
+    ShowRemote,
     ShowNetwork,
     ShowRecent,
     ShowTrash,
@@ -315,9 +321,12 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowEmblems{Id::ShowEmblems};
     static constexpr PreferenceKey<bool> SelectionGutters{Id::SelectionGutters};
     static constexpr PreferenceKey<int> SidebarWidth{Id::SidebarWidth};
+    static constexpr PreferenceKey<luciole::ViewDensity> SidebarDensity{Id::SidebarDensity};
+    static constexpr PreferenceKey<int> SidebarScale{Id::SidebarScale};
     static constexpr PreferenceKey<bool> ShowSidebar{Id::ShowSidebar};
     static constexpr PreferenceKey<bool> SidebarTree{Id::SidebarTree};
     static constexpr PreferenceKey<bool> ShowDrives{Id::ShowDrives};
+    static constexpr PreferenceKey<bool> ShowRemote{Id::ShowRemote};
     static constexpr PreferenceKey<bool> ShowNetwork{Id::ShowNetwork};
     static constexpr PreferenceKey<bool> ShowRecent{Id::ShowRecent};
     static constexpr PreferenceKey<bool> ShowTrash{Id::ShowTrash};

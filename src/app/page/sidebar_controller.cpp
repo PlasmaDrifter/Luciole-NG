@@ -12,6 +12,7 @@
 #include "browser/browser_controller.h"
 #include "browser/places.h"
 #include "config/settings.h"
+#include "ui/palette_file.h"
 #include "config/view_preference_writer.h"
 #include "core/input/key_symbols.h"
 #include "cursor-shape-v1-client-protocol.h"
@@ -76,7 +77,10 @@ void SidebarController::load(const luciole::BrowserSettings& settings) {
   (void)m_state.updateWidth(static_cast<float>(m_page.surface().width()));
   m_reveal = visible() ? 1.0F : 0.0F;
   m_sidebarTree = settings.sidebarTree;
+  m_sidebarDensity = settings.sidebarDensity;
+  m_sidebarScale = settings.sidebarScale;
   m_showDrives = settings.showDrives;
+  m_showRemote = settings.showRemote;
   m_showNetwork = settings.showNetwork;
   m_showRecent = shownRecent(settings);
   m_showTrash = settings.showTrash;
@@ -98,10 +102,28 @@ void SidebarController::applySettings(
       m_places->setTreeEnabled(m_sidebarTree);
     }
   }
+  if (force || before.sidebarDensity != settings.sidebarDensity) {
+    m_sidebarDensity = settings.sidebarDensity;
+    if (m_places) {
+      m_places->setCompact(m_sidebarDensity == luciole::ViewDensity::Compact);
+    }
+  }
+  if (force || before.sidebarScale != settings.sidebarScale) {
+    m_sidebarScale = settings.sidebarScale;
+    if (m_places) {
+      m_places->setScalePercent(m_sidebarScale);
+    }
+  }
   if (force || before.showDrives != settings.showDrives) {
     m_showDrives = settings.showDrives;
     if (m_places) {
       m_places->setShowDrives(m_showDrives);
+    }
+  }
+  if (force || before.showRemote != settings.showRemote) {
+    m_showRemote = settings.showRemote;
+    if (m_places) {
+      m_places->setShowRemote(m_showRemote);
     }
   }
   if (force || before.showNetwork != settings.showNetwork) {
@@ -127,6 +149,9 @@ void SidebarController::applySettings(
     m_hoverOpacity = settings.hoverOpacity;
     if (m_places) {
       m_places->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
+    }
+    if (m_toggle) {
+      m_toggle->setCustomPalette(luciole::ghostHighlightPalette(m_highlightOpacity, m_hoverOpacity));
     }
   }
   if (force || before.driveOrder != settings.driveOrder) {
@@ -235,7 +260,10 @@ void SidebarController::reuseFrom(SidebarController& previous) {
 void SidebarController::configureCallbacks() {
   m_places->setChangedCallback([this] { m_page.requestSync(); });
   m_places->setTreeEnabled(m_sidebarTree);
+  m_places->setCompact(m_sidebarDensity == luciole::ViewDensity::Compact);
+  m_places->setScalePercent(m_sidebarScale);
   m_places->setShowDrives(m_showDrives);
+  m_places->setShowRemote(m_showRemote);
   m_places->setShowNetwork(m_showNetwork);
   m_places->setShowRecent(m_showRecent);
   m_places->setShowTrash(m_showTrash);

@@ -358,6 +358,7 @@ void SettingsDialog::addAppearancePage(bool compositorSupportsSSD) {
   addBool(P::ShowSidebar, i18n::tr("settings.show-sidebar.label"), i18n::tr("settings.show-sidebar.hint"));
   addBool(P::SidebarTree, i18n::tr("settings.folder-tree.label"), i18n::tr("settings.folder-tree.hint"));
   addBool(P::ShowDrives, i18n::tr("settings.show-drives.label"), i18n::tr("settings.show-drives.hint"));
+  addBool(P::ShowRemote, i18n::tr("settings.show-remote.label"), i18n::tr("settings.show-remote.hint"));
   addBool(P::ShowNetwork, i18n::tr("settings.show-network.label"), i18n::tr("settings.show-network.hint"));
   addBool(P::ShowRecent, i18n::tr("settings.show-recent.label"), i18n::tr("settings.show-recent.hint"));
   addBool(P::ShowTrash, i18n::tr("settings.show-trash.label"), i18n::tr("settings.show-trash.hint"));
@@ -365,6 +366,16 @@ void SettingsDialog::addAppearancePage(bool compositorSupportsSSD) {
   addNumber(
       P::SidebarWidth, i18n::tr("settings.sidebar-width.label"),
       widths(luciole::kMinSidebarWidth, luciole::kMaxSidebarWidth), "px", i18n::tr("settings.sidebar-width.hint")
+  );
+  addChoice(
+      P::SidebarDensity, i18n::tr("settings.sidebar-density.label"),
+      {{i18n::tr("settings.density.compact"), luciole::ViewDensity::Compact},
+       {i18n::tr("settings.density.comfortable"), luciole::ViewDensity::Comfortable}},
+      i18n::tr("settings.sidebar-density.hint")
+  );
+  addNumber(
+      P::SidebarScale, i18n::tr("settings.sidebar-scale.label"), {75, 200}, "%",
+      i18n::tr("settings.sidebar-scale.hint"), 5
   );
   card(i18n::tr("settings.card.preview"));
   addBool(P::ShowPreview, i18n::tr("settings.show-preview.label"), i18n::tr("settings.show-preview.hint"));

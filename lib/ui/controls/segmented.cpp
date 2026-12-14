@@ -174,6 +174,11 @@ void Segmented::setSurfaceRole(ColorRole role) {
   applyOuterStyle();
 }
 
+void Segmented::setSelectedPalette(Button::ButtonPalette selectedPalette) {
+  m_selectedPalette = std::move(selectedPalette);
+  refreshVariants();
+}
+
 void Segmented::setEnabled(bool enabled) {
   if (m_enabled == enabled) {
     return;
@@ -251,7 +256,13 @@ void Segmented::refreshVariants() {
     if (m_buttons[i] == nullptr) {
       continue;
     }
-    m_buttons[i]->setSelected(i == m_selected);
+    const bool selected = i == m_selected;
+    m_buttons[i]->setSelected(selected);
+    if (selected && m_selectedPalette) {
+      m_buttons[i]->setCustomPalette(*m_selectedPalette);
+    } else {
+      m_buttons[i]->clearCustomPalette();
+    }
     Radii radii;
     if (n == 1) {
       radii = Radii{Style::radiusMd, Style::radiusMd, Style::radiusMd, Style::radiusMd};

@@ -2606,6 +2606,18 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
     if (before.showSearchField && !settings.showSearchField) {
       m_locationBar.hideUnusedSearch();
     }
+    if (force || before.highlightOpacity != settings.highlightOpacity || before.hoverOpacity != settings.hoverOpacity) {
+      const auto ghost = luciole::ghostHighlightPalette(settings.highlightOpacity, settings.hoverOpacity);
+      for (Button* button : {m_back, m_forward, m_up, m_newFolderButton, m_emptyTrashButton, m_sortButton, m_menuButton}) {
+        if (button != nullptr) {
+          button->setCustomPalette(ghost);
+        }
+      }
+      m_operations.setHighlightOpacities(settings.highlightOpacity, settings.hoverOpacity);
+      if (m_viewSwitch != nullptr) {
+        m_viewSwitch->setSelectedPalette(luciole::tabHighlightPalette(settings.highlightOpacity));
+      }
+    }
     showToolbarButtons();
     syncShowHiddenButton();
   }

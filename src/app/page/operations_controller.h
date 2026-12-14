@@ -29,6 +29,7 @@ public:
   OperationsController(PageContext& page, OperationHub& hub, std::function<void(std::uint64_t, bool)> route);
   std::unique_ptr<Button> buildButton();
   void setButtonMode(luciole::OperationsButton mode);
+  void setHighlightOpacities(double highlightOpacity, double hoverOpacity);
   void markDirty();
   void onFrame();
   void open();

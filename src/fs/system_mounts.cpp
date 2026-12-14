@@ -121,6 +121,9 @@ namespace {
       return true;
     }
     auto path = normalizeMountPath(config.path);
+    if (luciole::networkMountType(config.type) && path.starts_with("/mnt/")) {
+      return true;
+    }
     if (path.starts_with("/run/")) {
       path.remove_prefix(4);
     }
@@ -386,7 +389,7 @@ bool luciole::networkFilesystemType(std::string_view type) {
   if (networkMountType(type)) {
     return true;
   }
-  static constexpr std::array<std::string_view, 26> kRemoteTypes{
+  static constexpr std::array<std::string_view, 27> kRemoteTypes{
       "9p",
       "afs",
       "ceph",
@@ -405,6 +408,7 @@ bool luciole::networkFilesystemType(std::string_view type) {
       "fuse.gcsfuse",
       "fuse.glusterfs",
       "fuse.google-drive-ocamlfuse",
+      "fuse.icedrive",
       "fuse.kio-fuse",
       "fuse.onedrive",
       "fuse.rclone",

@@ -20,6 +20,8 @@ namespace luciole {
   Button::ButtonPalette ghostHighlightPalette(
       double highlightOpacity, double hoverOpacity, ColorRole hoverRole = ColorRole::Hover
   );
+  // Tab button palette whose selected fill/label respect highlightOpacity.
+  Button::ButtonPalette tabHighlightPalette(double highlightOpacity);
   // $XDG_CONFIG_HOME/luciole/colors.toml
   std::filesystem::path palettePath();
   // Reads `[colors]` (Auto), `[dark]` or `[light]` with Noctalia template token keys and "#rrggbb"/"#rrggbbaa"

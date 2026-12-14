@@ -460,8 +460,7 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   const auto asset = m_prepared && m_prepared->pixels                         ? m_prepared
       : (!isFolder && m_thumbnailVisible && m_thumbnail && m_thumbnail->pixels) ? m_thumbnail
                                                                                 : m_cache.request(m_source, pixels);
-  const auto collageAsset =
-      isFolder && m_thumbnailVisible && m_thumbnail && m_thumbnail->pixels ? m_thumbnail : nullptr;
+  const auto collageAsset = isFolder && m_thumbnailVisible ? m_thumbnail : nullptr;
   m_asset = asset;
   const bool sameItem = !std::exchange(m_newItem, false);
   // While the cell still shows the same item, its current artwork stays up until the replacement can be drawn.
@@ -512,8 +511,8 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   if (showCollage) {
     m_collage->setTextureId(collageTexture.id);
     m_collage->setTextureSize(collageTexture.width, collageTexture.height);
-    m_collage->setPosition(left + imageWidth * 0.14F, (bottom - imageHeight) + imageHeight * 0.30F);
-    m_collage->setSize(imageWidth * 0.72F, imageHeight * 0.52F);
+    m_collage->setPosition(left + imageWidth * 0.14F, (bottom - imageHeight) + imageHeight * 0.39F);
+    m_collage->setSize(imageWidth * 0.72F, imageHeight * 0.45F);
   } else {
     m_collage->setTextureId({});
   }

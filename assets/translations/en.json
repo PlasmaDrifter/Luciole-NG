@@ -2224,7 +2224,7 @@
       "label": "Show Delete Permanently in Context Menus"
     },
     "show-drives": {
-      "hint": "Drives, removable devices and network shares",
+      "hint": "Drives and removable devices",
       "label": "Show Drives"
     },
     "show-hidden": {
@@ -2235,6 +2235,10 @@
     "show-network": {
       "hint": "An entry for browsing network locations",
       "label": "Show Network"
+    },
+    "show-remote": {
+      "hint": "Connected network shares under the Remote section",
+      "label": "Show Remote"
     },
     "show-parents": {
       "hint": "Include parent folders when entering Column view",
@@ -2260,6 +2264,14 @@
     "sidebar-button": {
       "hint": "The main menu still toggles the sidebar",
       "label": "Sidebar Button"
+    },
+    "sidebar-density": {
+      "hint": "Row height, spacing, and text size in the sidebar",
+      "label": "Sidebar Density"
+    },
+    "sidebar-scale": {
+      "hint": "Scale sidebar text and icons together",
+      "label": "Sidebar Text & Icon Size"
     },
     "sidebar-width": {
       "hint": "Width of the docked sidebar",

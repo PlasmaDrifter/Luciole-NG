@@ -9,6 +9,7 @@
 #include "render/animation/animation_manager.h"
 #include "ui/browser/places_sidebar.h"
 #include "ui/builders.h"
+#include "ui/palette_file.h"
 #include "wayland/toplevel_surface.h"
 #include "wayland/wayland_connection.h"
 
@@ -23,6 +24,7 @@ std::unique_ptr<Button> SidebarController::buildToggle() {
        .glyph = "layout-sidebar",
        .glyphSize = Style::baseGlyphSize,
        .variant = ButtonVariant::Ghost,
+       .customPalette = luciole::ghostHighlightPalette(m_highlightOpacity, m_hoverOpacity),
        .visible = m_showToggle,
        .participatesInLayout = m_showToggle,
        .onClick = [this] {

@@ -585,6 +585,21 @@ Button::ButtonPalette luciole::ghostHighlightPalette(
   return palette;
 }
 
+Button::ButtonPalette luciole::tabHighlightPalette(double highlightOpacity) {
+  const float hi = std::clamp(static_cast<float>(highlightOpacity), 0.0F, 1.0F);
+  const auto bg = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi);
+  const auto label = colorSpecFromRole(hi < 0.55F ? ColorRole::OnSurface : ColorRole::OnPrimary);
+  const auto disabledBg = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi * Style::disabledAlpha);
+  return Button::ButtonPalette{
+      .borderWidth = 0.0F,
+      .normal = {.bg = bg, .border = clearColorSpec(), .label = label},
+      .hover = {.bg = bg, .border = clearColorSpec(), .label = label},
+      .pressed = {.bg = bg, .border = clearColorSpec(), .label = label},
+      .disabled = {.bg = disabledBg, .border = clearColorSpec(), .label = label},
+      .selected = std::nullopt,
+  };
+}
+
 std::expected<Palette, std::string> luciole::loadPalette(const std::filesystem::path& path, ColorScheme scheme) {
   std::ifstream file(path, std::ios::binary);
   if (!file) {
