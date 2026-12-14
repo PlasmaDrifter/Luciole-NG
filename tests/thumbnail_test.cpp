@@ -950,8 +950,10 @@ namespace {
     const int input = ::open(video.c_str(), O_RDONLY | O_CLOEXEC);
     TEST_CHECK(input >= 0);
     const GioPtr<GCancellable> cancel(g_cancellable_new());
+    luciole::ThumbnailOptions filmstripOptions;
+    filmstripOptions.videoFilmstrip = true;
     const auto render = [&](luciole::ThumbnailPurpose purpose) {
-      return luciole::renderThumbnailProvider(input, "video/mp4", 128, {}, cancel.get(), purpose);
+      return luciole::renderThumbnailProvider(input, "video/mp4", 128, filmstripOptions, cancel.get(), purpose);
     };
     const auto plain = render(luciole::ThumbnailPurpose::Preview);
     const auto framed = render(luciole::ThumbnailPurpose::Thumbnail);
@@ -1002,6 +1004,7 @@ namespace {
     Pump pump;
     const auto entry = source(video, pump);
     luciole::ThumbnailService thumbnails;
+    thumbnails.setOptions(filmstripOptions);
     const auto thumbnail = thumbnails.request(entry, 128);
     pump.until([&] { return thumbnail && thumbnail->ready; });
     TEST_CHECK(thumbnail->pixels && thumbnail->pixels->rgba == framed->rgba);
@@ -1015,6 +1018,49 @@ namespace {
     TEST_CHECK(preview->pixels && preview->pixels->rgba == plain->rgba);
     pump.drain();
     TEST_CHECK(luciole::readThumbnailFile(cachePath, 8U * 1024U * 1024U) == cached);
+
+    // Disabling videoFilmstrip produces plain thumbnails and invalidates filmstrip-baked cache entries.
+    const int freshInput = ::open(video.c_str(), O_RDONLY | O_CLOEXEC);
+    TEST_CHECK(freshInput >= 0);
+    luciole::ThumbnailOptions noFilmstripOptions;
+    TEST_CHECK(!noFilmstripOptions.videoFilmstrip);
+    const auto cleanRendered = luciole::renderThumbnailProvider(
+        freshInput, "video/mp4", 128, noFilmstripOptions, cancel.get(), luciole::ThumbnailPurpose::Thumbnail
+    );
+    ::close(freshInput);
+    TEST_CHECK(cleanRendered && cleanRendered->rgba == plain->rgba);
+
+    thumbnails.setOptions(noFilmstripOptions);
+    const auto cleanServiceThumb = thumbnails.request(entry, 128);
+    pump.until([&] { return cleanServiceThumb && cleanServiceThumb->ready; });
+    TEST_CHECK(cleanServiceThumb->pixels && cleanServiceThumb->pixels->rgba == plain->rgba);
+
+    // External non-Luciole cache entries without filmstrips (e.g. KDE ffmpegthumbs) are decorated when enabled.
+    const auto kdeVideo = fixture.root / "kde-cached.mp4";
+    fs::copy_file(video, kdeVideo);
+    const auto kdeEntry = source(kdeVideo, pump);
+    struct stat kdeStat{};
+    TEST_CHECK(::stat(kdeVideo.c_str(), &kdeStat) == 0);
+    const auto kdeCachePath = store.root() / "normal" / luciole::ThumbnailStore::filename(kdeEntry.location().uri());
+    const auto kdePng = luciole::writeThumbnailPng(
+        {.image = *plain,
+         .text = {{"Thumb::URI", kdeEntry.location().uri()},
+                  {"Thumb::MTime", std::to_string(kdeStat.st_mtim.tv_sec)},
+                  {"Thumb::Size", std::to_string(kdeStat.st_size)},
+                  {"Software", "KDE Thumbnail Generator Video Files (ffmpegthumbs)"}}}
+    );
+    TEST_CHECK(kdePng);
+    write(kdeCachePath, *kdePng);
+
+    noFilmstripOptions.videoFilmstrip = true;
+    thumbnails.setOptions(noFilmstripOptions);
+    const auto adaptedThumb = thumbnails.request(kdeEntry, 128);
+    pump.until([&] { return adaptedThumb && adaptedThumb->ready; });
+    TEST_CHECK(
+        adaptedThumb->pixels
+        && luciole::hasVideoFilmstrip(*adaptedThumb->pixels)
+        && adaptedThumb->pixels->rgba != plain->rgba
+    );
   }
 
   void testVideoFrameSelection(const Fixture& fixture) {

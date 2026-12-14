@@ -217,6 +217,9 @@ SettingsDialog::SettingsDialog(
   addBool(
       P::FolderThumbnails, i18n::tr("settings.folder-thumbnails.label"), i18n::tr("settings.folder-thumbnails.hint")
   );
+  addBool(
+      P::VideoFilmstrip, i18n::tr("settings.video-filmstrip.label"), i18n::tr("settings.video-filmstrip.hint")
+  );
   addNumber(
       P::ThumbnailMaxFileMib, i18n::tr("settings.thumbnail-size-limit.label"), {1, 1024}, "MiB",
       i18n::tr("settings.thumbnail-size-limit.hint")

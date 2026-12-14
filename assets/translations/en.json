@@ -101,7 +101,6 @@
       "other-pane": "Other Pane",
       "parent-folder-button": "Parent Folder Button",
       "paste-into-folder": "Paste into Folder",
-      "path": "Path",
       "pin-missing": "This pin is no longer available.",
       "remove-heading": "Remove Heading",
       "remove-separator": "Remove Separator",
@@ -2339,6 +2338,10 @@
       "label": "When Typing",
       "search": "Search Subfolders",
       "select": "Select Names"
+    },
+    "video-filmstrip": {
+      "hint": "Draw sprocket borders on video thumbnails",
+      "label": "Video Filmstrip"
     },
     "view-mode": {
       "columns": "Columns",

@@ -84,6 +84,32 @@ namespace {
         || mime.starts_with("audio/")
         || mime == "application/pdf";
   }
+  bool adaptCachedVideo(
+      luciole::ThumbnailPng& cached, std::string_view mime, const luciole::ThumbnailOptions& options,
+      luciole::ThumbnailPurpose purpose
+  ) {
+    if (!mime.starts_with("video/") || purpose != luciole::ThumbnailPurpose::Thumbnail) {
+      return true;
+    }
+    const bool fromLuciole = cached.text.contains("Software") && cached.text.at("Software") == "Luciole";
+    if (fromLuciole
+        && (!cached.text.contains("X-Luciole::VideoVersion")
+            || cached.text.at("X-Luciole::VideoVersion") != luciole::kVideoThumbnailVersion)) {
+      return false;
+    }
+    const auto tagIt = cached.text.find("X-Luciole::Filmstrip");
+    const std::string_view tag = tagIt == cached.text.end() ? std::string_view{} : std::string_view(tagIt->second);
+    if (options.videoFilmstrip) {
+      if (tag != "1" && !luciole::hasVideoFilmstrip(cached.image)) {
+        luciole::applyVideoFilmstrip(cached.image);
+      }
+      return true;
+    }
+    if (tag == "0") {
+      return true;
+    }
+    return !fromLuciole && !luciole::hasVideoFilmstrip(cached.image);
+  }
   LoadResult load(
       const luciole::DirectoryEntry& source, int side, const luciole::ThumbnailOptions& options,
       const luciole::ThumbnailService::NetworkFilesystemCheck& networkFilesystem, GCancellable* cancel, bool generate,
@@ -174,7 +200,8 @@ namespace {
       if (options.policy == ThumbnailPolicy::All && source.modifiedSeconds) {
         if (auto cached = store.read(
                 location.uri(), side, *source.modifiedSeconds, source.size, {}, purpose == ThumbnailPurpose::Thumbnail
-            )) {
+            );
+            cached && adaptCachedVideo(*cached, mime, options, purpose)) {
           result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(cached->image));
         }
       }
@@ -227,19 +254,13 @@ namespace {
       if (auto cached = store.read(
               location.uri(), side, static_cast<std::uint64_t>(before.st_mtim.tv_sec),
               static_cast<std::uint64_t>(before.st_size), sourceStamp, purpose == ThumbnailPurpose::Thumbnail
-          )) {
-        const bool oldVideo = mime.starts_with("video/")
-            && cached->text.contains("Software")
-            && cached->text.at("Software") == "Luciole"
-            && (!cached->text.contains("X-Luciole::VideoVersion")
-                || cached->text.at("X-Luciole::VideoVersion") != kVideoThumbnailVersion);
-        if (!oldVideo) {
-          struct stat after{};
-          if (::fstat(file.get(), &after) == 0 && stamp(after) == sourceStamp && !g_cancellable_is_cancelled(cancel)) {
-            result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(cached->image));
-          }
-          return result;
+          );
+          cached && adaptCachedVideo(*cached, mime, options, purpose)) {
+        struct stat after{};
+        if (::fstat(file.get(), &after) == 0 && stamp(after) == sourceStamp && !g_cancellable_is_cancelled(cancel)) {
+          result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(cached->image));
         }
+        return result;
       }
     }
     if (!generate) {
@@ -271,6 +292,10 @@ namespace {
     if (::lstat(native->c_str(), &named) < 0 || stamp(named) != sourceStamp) {
       return result;
     }
+    if (decoded && mime.starts_with("video/") && purpose == ThumbnailPurpose::Thumbnail && options.videoFilmstrip
+        && !hasVideoFilmstrip(*decoded)) {
+      applyVideoFilmstrip(*decoded);
+    }
     if (!insideCache && side <= 1024 && !videoPreview) {
       ThumbnailPng cached{
           .image = *decoded,
@@ -284,6 +309,9 @@ namespace {
       };
       if (mime.starts_with("video/")) {
         cached.text["X-Luciole::VideoVersion"] = kVideoThumbnailVersion;
+        if (purpose == ThumbnailPurpose::Thumbnail) {
+          cached.text["X-Luciole::Filmstrip"] = options.videoFilmstrip ? "1" : "0";
+        }
       }
       result.writes.push_back(ThumbnailCacheWrite{std::move(cached), side});
     }

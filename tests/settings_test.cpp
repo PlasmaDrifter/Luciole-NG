@@ -1595,12 +1595,26 @@ namespace {
       const std::array invalid{luciole::OverrideEdit{preference, -1}};
       TEST_CHECK(config.saveOverrides(invalid) == luciole::AtomicWriteState::NotCommitted);
     }
-    const std::array folderOff{luciole::OverrideEdit{P::FolderThumbnails, false}};
+    const std::array folderOff{
+        luciole::OverrideEdit{P::FolderThumbnails, false},
+        luciole::OverrideEdit{P::VideoFilmstrip, true}
+    };
     TEST_CHECK(config.saveOverrides(folderOff) == luciole::AtomicWriteState::Durable);
-    TEST_CHECK(config.reload() && !config.settings().browser.thumbnails.folderThumbnails);
-    const std::array folderReset{luciole::OverrideEdit{P::FolderThumbnails, std::nullopt}};
+    TEST_CHECK(
+        config.reload()
+        && !config.settings().browser.thumbnails.folderThumbnails
+        && config.settings().browser.thumbnails.videoFilmstrip
+    );
+    const std::array folderReset{
+        luciole::OverrideEdit{P::FolderThumbnails, std::nullopt},
+        luciole::OverrideEdit{P::VideoFilmstrip, std::nullopt}
+    };
     TEST_CHECK(config.saveOverrides(folderReset) == luciole::AtomicWriteState::Durable);
-    TEST_CHECK(config.reload() && config.settings().browser.thumbnails.folderThumbnails);
+    TEST_CHECK(
+        config.reload()
+        && config.settings().browser.thumbnails.folderThumbnails
+        && !config.settings().browser.thumbnails.videoFilmstrip
+    );
   }
 
   void testPersonalizationDefaults() {
@@ -1611,6 +1625,7 @@ namespace {
     TEST_CHECK(loaded->browser.rememberFolderViews);
     TEST_CHECK(!loaded->browser.useSSD);
     TEST_CHECK(loaded->browser.thumbnails.folderThumbnails);
+    TEST_CHECK(!loaded->browser.thumbnails.videoFilmstrip);
     TEST_CHECK(loaded->browser.alignTabsToLocation);
     TEST_CHECK(loaded->browser.showTrash);
     TEST_CHECK(loaded->browser.showHiddenButton);

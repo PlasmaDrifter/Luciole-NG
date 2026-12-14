@@ -52,11 +52,9 @@ namespace {
     MoveToOther,
     PasteInto,
     OpenIn,
-    CopyLocation,
     DiskUsageTarget,
   };
 
-  constexpr float kShortSubmenuWidth = 200.0F;
   // Fits a glyph, "Other Pane" and "Ctrl+Alt+Enter" without clipping the shortcut.
   constexpr float kOpenInSubmenuWidth = 240.0F;
 
@@ -83,6 +81,14 @@ MenuController::MenuController(
       m_terminal(terminal), m_siblingCompletion(siblingCompletion), m_creator(creator), m_submenus(submenus),
       m_renamer(renamer), m_properties(properties), m_columns(columns), m_locationBar(locationBar),
       m_programs(programs) {}
+
+ContextMenuControlEntry MenuController::copyLocationEntry(
+    Action action, const luciole::ActionRequest& request
+) const {
+  auto entry = actionEntry(action, request);
+  entry.label = i18n::tr("actions.menu.copy-location");
+  return entry;
+}
 
 ContextMenuControlEntry
 MenuController::actionEntry(Action action, const luciole::ActionRequest& request, bool radio) const {
@@ -151,9 +157,7 @@ std::vector<ContextMenuControlEntry> MenuController::folderMenuEntries(const luc
   }
   add(Action::ReloadPins);
   addSeparator(entries);
-  entries.push_back(
-      {.id = CopyLocation, .label = i18n::tr("actions.menu.copy-location"), .hasSubmenu = true, .glyph = "file-text"}
-  );
+  entries.push_back(copyLocationEntry(Action::CopyPath, request));
   add(Action::Scripts);
   entries.back().hasSubmenu = true;
   return entries;
@@ -198,9 +202,7 @@ MenuController::recentItemMenuEntries(const luciole::ActionRequest& request) con
   }
   addSeparator(entries);
   add(Action::CopyFiles);
-  entries.push_back(
-      {.id = CopyLocation, .label = i18n::tr("actions.menu.copy-location"), .hasSubmenu = true, .glyph = "file-text"}
-  );
+  entries.push_back(copyLocationEntry(Action::CopyTargetPath, request));
   if (single != nullptr) {
     add(Action::ContainingFolder);
   }
@@ -282,9 +284,7 @@ std::vector<ContextMenuControlEntry> MenuController::itemMenuEntries(const lucio
          .glyph = "arrow-right"}
     );
   }
-  entries.push_back(
-      {.id = CopyLocation, .label = i18n::tr("actions.menu.copy-location"), .hasSubmenu = true, .glyph = "file-text"}
-  );
+  entries.push_back(copyLocationEntry(Action::CopyTargetPath, request));
   addSeparator(entries);
   const bool archives = std::ranges::all_of(request.targets, [&model](const auto& target) {
     const auto* entry = model.entry(target.id);
@@ -430,10 +430,6 @@ void MenuController::openFileMenu(std::optional<luciole::EntryId> id, float x, f
           return entry && entry->isFolderLink() ? std::optional(entry->navigationLocation()) : std::nullopt;
         });
       });
-    } else if (entryId == CopyLocation) {
-      m_submenus.attach(row, entryId, [this, request, targets = id.has_value()] {
-        showCopyLocationMenu(request, targets);
-      });
     } else if (
         entryId == luciole::ActionRegistry::menuId(Action::SortMenu)
         || entryId == luciole::ActionRegistry::menuId(Action::GroupMenu)
@@ -488,22 +484,6 @@ void MenuController::showOpenInMenu(std::function<std::optional<luciole::Locatio
         }
       },
       kOpenInSubmenuWidth
-  );
-}
-
-void MenuController::showCopyLocationMenu(const luciole::ActionRequest& request, bool targets) {
-  auto path = actionEntry(targets ? Action::CopyTargetPath : Action::CopyPath, request);
-  path.label = i18n::tr("actions.menu.path");
-  auto uri = actionEntry(targets ? Action::CopyTargetUri : Action::CopyUri, request);
-  uri.label = "URI";
-  m_submenus.show(
-      {std::move(path), std::move(uri)},
-      [this, request](int id) {
-        if (const auto action = luciole::ActionRegistry::fromMenuId(id)) {
-          m_page.dispatchAction(*action, request);
-        }
-      },
-      kShortSubmenuWidth
   );
 }
 

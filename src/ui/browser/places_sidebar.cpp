@@ -24,6 +24,8 @@ namespace {
   constexpr float kUsageWarningFraction = 0.9F;
   // Gap between the font's descent line and a usage bar, so descenders never reach the bar.
   constexpr float kUsageBarGap = 2.0F;
+  // Visible free-space track against dark and light sidebar surfaces.
+  constexpr float kUsageTrackAlpha = 0.45F;
 
   // Colors a drive row's usage bar for its selection, and shows the bar only for a known usage.
   void applyDriveState(
@@ -41,7 +43,8 @@ namespace {
                                                         : ColorRole::Primary;
     bar.setFillColor(colorSpecFromRole(fill));
     bar.setTrackColor(
-        colorSpecFromRole(strongFill ? ColorRole::PrimaryContainer : ColorRole::SurfaceContainerHighest)
+        strongFill ? colorSpecFromRole(ColorRole::PrimaryContainer)
+                   : colorSpecFromRole(ColorRole::OnSurfaceVariant, kUsageTrackAlpha)
     );
   }
   // Hover text for a drive row: where it is mounted and how full it is. Usage
@@ -398,7 +401,9 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
   });
   // Laid out by hand in doArrange(): under the name, from its start to the eject glyph.
   auto* usage = static_cast<ProgressBar*>(raw->addChild(
-      ui::progressBar({.track = colorSpecFromRole(ColorRole::SurfaceContainerHighest), .height = kUsageBarHeight})
+      ui::progressBar(
+          {.track = colorSpecFromRole(ColorRole::OnSurfaceVariant, kUsageTrackAlpha), .height = kUsageBarHeight}
+      )
   ));
   usage->setParticipatesInLayout(false);
   applyDriveState(*usage, drive.usage, false, m_highlightOpacity);
@@ -893,10 +898,17 @@ void luciole::PlacesSidebar::doArrange(Renderer& renderer, const LayoutRect& rec
   }
 }
 bool luciole::PlacesSidebar::layoutDriveRows(Renderer& renderer) {
+  float ejectReserve = 0.0F;
+  for (const auto& row : m_driveRows) {
+    if (row.eject != nullptr) {
+      ejectReserve = std::max(ejectReserve, row.eject->width() + row.button->gap());
+    }
+  }
   bool changed = false;
   for (const auto& row : m_driveRows) {
     auto* button = row.button;
-    float end = button->width() - button->paddingRight();
+    const float rowEnd = button->width() - button->paddingRight();
+    float end = rowEnd;
     if (row.eject != nullptr) {
       end -= row.eject->width() + button->gap();
     }
@@ -915,7 +927,8 @@ bool luciole::PlacesSidebar::layoutDriveRows(Renderer& renderer) {
     const float baseline = std::round((button->height() + font.capHeight - barOffset - kUsageBarHeight) * 0.5F);
     row.name->setPosition(row.name->x(), baseline - row.name->baselineOffset());
     row.usage->setPosition(start, baseline + std::round(barOffset));
-    row.usage->setSize(std::max(0.0F, end - start), kUsageBarHeight);
+    const float barEnd = rowEnd - ejectReserve;
+    row.usage->setSize(std::max(0.0F, barEnd - start), kUsageBarHeight);
   }
   return changed;
 }

@@ -587,6 +587,7 @@ namespace {
           {kThumbnailPolicies}
       ),
       describe(P::FolderThumbnails, "folder_thumbnails", [](S& s) -> auto& { return s.thumbnails.folderThumbnails; }),
+      describe(P::VideoFilmstrip, "video_filmstrip", [](S& s) -> auto& { return s.thumbnails.videoFilmstrip; }),
       describe(
           P::ThumbnailMaxFileMib, "thumbnail_max_file_mib", [](S& s) -> auto& { return s.thumbnails.maxFileMiB; },
           {between<1, 1024>, "expected an integer from 1 to 1024"}

@@ -79,6 +79,7 @@ public:
 private:
   ContextMenuControlEntry
   actionEntry(luciole::BrowserAction action, const luciole::ActionRequest& request, bool radio = false) const;
+  ContextMenuControlEntry copyLocationEntry(luciole::BrowserAction action, const luciole::ActionRequest& request) const;
   // The file menu of the empty area, or of the request's targets.
   std::vector<ContextMenuControlEntry> folderMenuEntries(const luciole::ActionRequest& request) const;
   std::vector<ContextMenuControlEntry> itemMenuEntries(const luciole::ActionRequest& request) const;
@@ -88,8 +89,6 @@ private:
       const luciole::DirectoryEntry& file
   ) const;
   void showOpenInMenu(std::function<std::optional<luciole::Location>()> resolveTarget);
-  // Path and URI of the request's targets, or of its folder when `targets` is false.
-  void showCopyLocationMenu(const luciole::ActionRequest& request, bool targets);
   // Sort fields and order as radios, then the sort toggles.
   std::vector<ContextMenuControlEntry> sortEntries(const luciole::ActionRequest& request) const;
   std::vector<ContextMenuControlEntry> groupEntries(const luciole::ActionRequest& request) const;

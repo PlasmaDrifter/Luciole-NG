@@ -24,15 +24,21 @@
 #include <utility>
 
 namespace {
+  int filmstripWidth(int width, int height) {
+    if (width < 20 || height < 16) {
+      return 0;
+    }
+    const int target = std::max(width, height) / 16;
+    return std::clamp(std::min(width / 5, target), 4, 64);
+  }
   LoadedImageFile videoFilmstrip(
-      LoadedImageFile frame, int side, GCancellable* cancel, const std::filesystem::path& directory,
-      std::chrono::steady_clock::time_point deadline
+      LoadedImageFile frame, int side, GCancellable* cancel, const std::filesystem::path& directory, bool enabled
   ) {
-    const luciole::GString helper(g_find_program_in_path("ffmpegthumbnailer"));
-    if (!helper || g_cancellable_is_cancelled(cancel)) {
+    if (!enabled || g_cancellable_is_cancelled(cancel)) {
       return frame;
     }
-    if (std::chrono::steady_clock::now() >= deadline) {
+    const luciole::GString helper(g_find_program_in_path("ffmpegthumbnailer"));
+    if (!helper) {
       return frame;
     }
     // Only pass our bounded, re-encoded pixels to the optional helper, never the original media.
@@ -57,18 +63,11 @@ namespace {
     if (::lseek(input.get(), 0, SEEK_SET) < 0) {
       return frame;
     }
-    const auto remaining = std::min(
-        std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()),
-        std::chrono::milliseconds(2000)
-    );
-    if (remaining <= std::chrono::milliseconds::zero()) {
-      return frame;
-    }
     const auto output = directory / "filmstrip.png";
     const auto result = luciole::runProviderProcess(
         {helper.get(), "-i", "/proc/self/fd/3", "-o", output.native(), "-s", std::to_string(side), "-t", "0", "-f",
          "-c", "png"},
-        input.get(), cancel, 8U * 1024U * 1024U, 1, -1, remaining
+        input.get(), cancel, 8U * 1024U * 1024U, 1, -1, std::chrono::milliseconds(2000)
     );
     if (result) {
       if (const auto encoded = luciole::readThumbnailFile(output, 8U * 1024U * 1024U)) {
@@ -278,7 +277,8 @@ namespace {
     return pixels != 0 && dark * 100 >= pixels * 98;
   }
   std::expected<LoadedImageFile, std::string> videoThumbnail(
-      int source, int side, GCancellable* cancel, const std::filesystem::path& output, luciole::ThumbnailPurpose purpose
+      int source, int side, GCancellable* cancel, const std::filesystem::path& output, luciole::ThumbnailPurpose purpose,
+      bool drawFilmstrip
   ) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
     const auto probe = probeVideo(source, output.parent_path(), cancel);
@@ -288,7 +288,7 @@ namespace {
       if (auto cover = embeddedCover(source, *probe.cover, probe.coverPacket, side, cancel, output, deadline)) {
         // Browsing thumbnails decorate covers like sampled frames, so every video in a folder looks alike.
         return purpose == luciole::ThumbnailPurpose::Thumbnail
-            ? videoFilmstrip(std::move(*cover), side, cancel, output.parent_path(), deadline)
+            ? videoFilmstrip(std::move(*cover), side, cancel, output.parent_path(), drawFilmstrip)
             : std::move(*cover);
       }
     }
@@ -343,7 +343,7 @@ namespace {
       }
       if (!darkFrame(image->image)) {
         return purpose == luciole::ThumbnailPurpose::Thumbnail
-            ? videoFilmstrip(std::move(image->image), side, cancel, output.parent_path(), deadline)
+            ? videoFilmstrip(std::move(image->image), side, cancel, output.parent_path(), drawFilmstrip)
             : std::move(image->image);
       }
       if (dark) {
@@ -356,10 +356,91 @@ namespace {
       return std::unexpected(failure);
     }
     return purpose == luciole::ThumbnailPurpose::Thumbnail
-        ? videoFilmstrip(std::move(*dark), side, cancel, output.parent_path(), deadline)
+        ? videoFilmstrip(std::move(*dark), side, cancel, output.parent_path(), drawFilmstrip)
         : std::move(*dark);
   }
 } // namespace
+
+void luciole::applyVideoFilmstrip(LoadedImageFile& frame) {
+  const int stripW = filmstripWidth(frame.width, frame.height);
+  const std::size_t expected = static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height) * 4U;
+  if (stripW <= 0 || frame.rgba.size() < expected) {
+    return;
+  }
+  const int pitch = std::max(6, stripW);
+  const int holeX0 = std::max(1, stripW / 4);
+  const int holeX1 = std::max(holeX0 + 1, stripW - holeX0);
+  const int holeH = std::max(2, (pitch * 3) / 8);
+  const int holeYOff = (pitch - holeH) / 2;
+  const bool roundCorners = (holeX1 - holeX0) >= 5 && holeH >= 4;
+  const auto setPixel = [&](int x, int y, std::uint8_t value) {
+    const std::size_t idx =
+        (static_cast<std::size_t>(y) * static_cast<std::size_t>(frame.width) + static_cast<std::size_t>(x)) * 4U;
+    frame.rgba[idx] = value;
+    frame.rgba[idx + 1] = value;
+    frame.rgba[idx + 2] = value;
+    frame.rgba[idx + 3] = 255;
+  };
+  for (int y = 0; y < frame.height; ++y) {
+    const int inCell = y % pitch;
+    const bool inHoleY = inCell >= holeYOff && inCell < holeYOff + holeH;
+    const bool holeYEdge = inHoleY && (inCell == holeYOff || inCell == holeYOff + holeH - 1);
+    for (int x = 0; x < stripW; ++x) {
+      const bool inHoleX = x >= holeX0 && x < holeX1;
+      const bool holeXEdge = inHoleX && (x == holeX0 || x == holeX1 - 1);
+      const bool isHole = inHoleY && inHoleX && !(roundCorners && holeYEdge && holeXEdge);
+      const std::uint8_t color = isHole ? 224 : 0;
+      setPixel(x, y, color);
+      setPixel(frame.width - 1 - x, y, color);
+    }
+  }
+}
+
+bool luciole::hasVideoFilmstrip(const LoadedImageFile& frame) {
+  const int stripW = filmstripWidth(frame.width, frame.height);
+  const std::size_t expected = static_cast<std::size_t>(frame.width) * static_cast<std::size_t>(frame.height) * 4U;
+  if (stripW <= 0 || frame.rgba.size() < expected) {
+    return false;
+  }
+  const auto pixelAt = [&](int x, int y) {
+    const std::size_t idx =
+        (static_cast<std::size_t>(y) * static_cast<std::size_t>(frame.width) + static_cast<std::size_t>(x)) * 4U;
+    return std::tuple{frame.rgba[idx], frame.rgba[idx + 1], frame.rgba[idx + 2], frame.rgba[idx + 3]};
+  };
+  const int midL = stripW / 2;
+  const int midR = frame.width - 1 - stripW / 2;
+  bool leftDark = false, leftHole = false, rightDark = false, rightHole = false;
+  for (int y = 0; y < frame.height; ++y) {
+    const auto [lr, lg, lb, la] = pixelAt(midL, y);
+    const auto [rr, rg, rb, ra] = pixelAt(midR, y);
+    if (la > 220 && lr < 28 && lg < 28 && lb < 28) {
+      leftDark = true;
+    }
+    if (la > 220 && lr > 170 && lg > 170 && lb > 170) {
+      leftHole = true;
+    }
+    if (ra > 220 && rr < 28 && rg < 28 && rb < 28) {
+      rightDark = true;
+    }
+    if (ra > 220 && rr > 170 && rg > 170 && rb > 170) {
+      rightHole = true;
+    }
+  }
+  const auto [tlr, tlg, tlb, tla] = pixelAt(0, 0);
+  const auto [trr, trg, trb, tra] = pixelAt(frame.width - 1, 0);
+  return tla > 220
+      && tra > 220
+      && tlr < 28
+      && tlg < 28
+      && tlb < 28
+      && trr < 28
+      && trg < 28
+      && trb < 28
+      && leftDark
+      && leftHole
+      && rightDark
+      && rightHole;
+}
 
 std::expected<LoadedImageFile, std::string> luciole::renderThumbnailProvider(
     int sourceFd, const std::string& mime, int side, const ThumbnailOptions& options, GCancellable* cancellable,
@@ -406,7 +487,7 @@ std::expected<LoadedImageFile, std::string> luciole::renderThumbnailProvider(
         sourceFd, cancellable
     );
   } else if (mime.starts_with("video/")) {
-    return videoThumbnail(sourceFd, side, cancellable, output, purpose);
+    return videoThumbnail(sourceFd, side, cancellable, output, purpose, options.videoFilmstrip);
   } else if (mime.starts_with("audio/")) {
     std::vector<std::string> arguments{"ffmpeg",   "-nostdin",
                                        "-v",       "error",

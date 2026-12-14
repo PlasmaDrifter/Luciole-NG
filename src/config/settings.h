@@ -220,6 +220,7 @@ namespace luciole {
     ItemsColumnWidth,
     ThumbnailPolicy,
     FolderThumbnails,
+    VideoFilmstrip,
     ThumbnailMaxFileMib,
     ThumbnailCacheMib,
     TerminalCommand,
@@ -354,6 +355,7 @@ namespace luciole {
     static constexpr PreferenceKey<int> ItemsColumnWidth{Id::ItemsColumnWidth};
     static constexpr PreferenceKey<luciole::ThumbnailPolicy> ThumbnailPolicy{Id::ThumbnailPolicy};
     static constexpr PreferenceKey<bool> FolderThumbnails{Id::FolderThumbnails};
+    static constexpr PreferenceKey<bool> VideoFilmstrip{Id::VideoFilmstrip};
     static constexpr PreferenceKey<int> ThumbnailMaxFileMib{Id::ThumbnailMaxFileMib};
     static constexpr PreferenceKey<int> ThumbnailCacheMib{Id::ThumbnailCacheMib};
     static constexpr PreferenceKey<luciole::KeybindConfig> Keybinds{Id::Keybinds};
