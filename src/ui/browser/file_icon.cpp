@@ -511,8 +511,8 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   if (showCollage) {
     m_collage->setTextureId(collageTexture.id);
     m_collage->setTextureSize(collageTexture.width, collageTexture.height);
-    m_collage->setPosition(left + imageWidth * 0.14F, (bottom - imageHeight) + imageHeight * 0.39F);
-    m_collage->setSize(imageWidth * 0.72F, imageHeight * 0.45F);
+    m_collage->setPosition(left + imageWidth * 0.09F, (bottom - imageHeight) + imageHeight * 0.35F);
+    m_collage->setSize(imageWidth * 0.82F, imageHeight * 0.52F);
   } else {
     m_collage->setTextureId({});
   }

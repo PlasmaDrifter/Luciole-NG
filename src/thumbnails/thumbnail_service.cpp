@@ -166,8 +166,8 @@ namespace {
     if (tiles.empty() || g_cancellable_is_cancelled(cancel)) {
       return result;
     }
-    const int collageW = std::max(32, static_cast<int>(std::lround(static_cast<double>(side) * 0.72)));
-    const int collageH = std::max(20, static_cast<int>(std::lround(static_cast<double>(side) * 0.45)));
+    const int collageW = std::max(32, static_cast<int>(std::lround(static_cast<double>(side) * 0.82)));
+    const int collageH = std::max(24, static_cast<int>(std::lround(static_cast<double>(side) * 0.52)));
     auto collage = composeFolderCollage(tiles, collageW, collageH);
     if (collage.width > 0 && collage.height > 0 && !g_cancellable_is_cancelled(cancel)) {
       result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(collage));
