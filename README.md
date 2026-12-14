@@ -75,6 +75,12 @@ cd Luciole-NG
 
 Afterwards, launch **Luciole-NG** from your application menu or run `luciole`.
 
+To uninstall later (add `--purge-config` to also remove saved settings under `~/.config/luciole/`):
+
+```sh
+./uninstall.sh
+```
+
 ### Option 2: Build and Run Without Installing
 
 If you want to run an optimized build directly from the project folder without installing it to your app menu (uses the `just` command runner):
