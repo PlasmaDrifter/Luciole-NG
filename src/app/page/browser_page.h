@@ -242,6 +242,11 @@ private:
       std::unique_ptr<Flex> scene, Flex* content, ContextMenuControl* menu, PopupSurfaceConfig config,
       PopupDismiss dismiss
   );
+  void openWindowedDialog(
+      std::unique_ptr<Flex> scene, Flex* content, std::uint32_t width, std::uint32_t height, std::string title
+  );
+  void configureDialogSurface(Surface& surface);
+  Surface* popupHost() const;
   // The dialog's content size and shadow geometry for the current window: content height capped by the window.
   popup_chrome::Geometry dialogGeometry(Flex& content);
   // Where the dialog's surface goes: centered on open and on window resizes, else the top edge stays put.
@@ -331,8 +336,10 @@ private:
   void applySettings(const luciole::BrowserSettings& settings, bool force) override;
   void setSearchRecursive(bool recursive) override;
 
-  void
-  showDialog(std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit) override;
+  void showDialog(
+      std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit,
+      bool windowed = false
+  ) override;
   float dialogWidth(DialogWidth width) const override;
 
   void cancelDrag() override;
@@ -411,7 +418,8 @@ private:
   void showContextMenu(
       std::vector<ContextMenuControlEntry> entries, std::function<void(int)> action, LayoutRect anchor
   ) override;
-  PopupSurface* popupSurface() override;
+  Surface* popupSurface() override;
+  xdg_surface* popupXdgSurface() override;
   InputDispatcher& popupDispatcher() override;
   ActivePopup& activePopup() override;
   DialogDropdown& dialogDropdown() override;
@@ -581,6 +589,7 @@ private:
   Button* m_closePaneButton = nullptr;
   bool m_browserDirty = true;
   std::unique_ptr<PopupSurface> m_popupSurface;
+  std::unique_ptr<ToplevelSurface> m_dialogWindow;
   PopupDismiss m_popupDismiss = PopupDismiss::OutsideClick;
   ActivePopup m_activePopup;
   InputDispatcher m_popupDispatcher;

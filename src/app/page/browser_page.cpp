@@ -142,8 +142,8 @@ BrowserPage::BrowserPage(
   m_millerIconSize = settings.millerIconSize;
   m_preview.setChangedCallback([this] {
     m_surface->requestLayout();
-    if (m_popupSurface) {
-      m_popupSurface->requestLayout();
+    if (auto* host = popupHost()) {
+      host->requestLayout();
     }
   });
   m_thumbnailClearing = m_thumbnails.clearing();
@@ -297,8 +297,8 @@ void BrowserPage::iconThemeChanged() {
 void BrowserPage::fontChanged() {
   m_browserDirty = true;
   m_surface->requestLayout();
-  if (m_popupSurface) {
-    m_popupSurface->requestLayout();
+  if (auto* host = popupHost()) {
+    host->requestLayout();
   }
 }
 
@@ -695,8 +695,8 @@ luciole::FileDropTarget BrowserPage::externalDestination(const luciole::Location
 
 void BrowserPage::iconsReady() {
   m_surface->requestLayout();
-  if (m_popupSurface && !m_menuController.menu()) {
-    m_popupSurface->requestLayout();
+  if (auto* host = popupHost(); host && !m_menuController.menu()) {
+    host->requestLayout();
   }
 }
 
@@ -795,9 +795,9 @@ void BrowserPage::configurationChanged() {
   m_operations.parentConfigured();
   m_dragDrop.clearExternalDrop();
   m_locationBar.cancelBlankClick();
-  if (m_popupSurface && m_dialogTier) {
+  if (auto* host = popupHost(); host && m_dialogTier) {
     m_dialogResizePending = true;
-    m_popupSurface->requestLayout();
+    host->requestLayout();
   }
   if (m_sidebar.resizing() || m_detailsHeader.gestureActive() || (m_millerView && m_millerView->resizing())) {
     dispatcher().cancelPointerCapture();
@@ -816,6 +816,7 @@ void BrowserPage::setForeignDrop(
 
 bool BrowserPage::popupOwns(wl_surface* surface) const {
   return (m_popupSurface && m_popupSurface->wlSurface() == surface)
+      || (m_dialogWindow && m_dialogWindow->wlSurface() == surface)
       || m_submenus.owns(surface)
       || m_dialogDropdown.owns(surface);
 }
@@ -1057,8 +1058,8 @@ void BrowserPage::outputChanged(wl_output* output) {
   if (m_connection.outputForSurface(m_surface->wlSurface()) == output) {
     m_surface->onSurfaceOutputEnter(m_surface->wlSurface(), output);
   }
-  if (m_popupSurface != nullptr && m_connection.outputForSurface(m_popupSurface->wlSurface()) == output) {
-    m_popupSurface->onSurfaceOutputEnter(m_popupSurface->wlSurface(), output);
+  if (auto* host = popupHost(); host != nullptr && m_connection.outputForSurface(host->wlSurface()) == output) {
+    host->onSurfaceOutputEnter(host->wlSurface(), output);
   }
   m_submenus.outputChanged(output);
 }
@@ -1096,10 +1097,11 @@ void BrowserPage::pointer(const PointerEvent& event) {
       );
     }
   }
-  auto* input = event.surface == m_surface->wlSurface()                           ? &dispatcher()
-      : m_popupSurface != nullptr && event.surface == m_popupSurface->wlSurface() ? &m_popupDispatcher
-      : m_submenus.owns(event.surface)                                            ? &m_submenus.dispatcher()
-                                                                                  : nullptr;
+  auto* host = popupHost();
+  auto* input = event.surface == m_surface->wlSurface()           ? &dispatcher()
+      : host != nullptr && event.surface == host->wlSurface()     ? &m_popupDispatcher
+      : m_submenus.owns(event.surface)                            ? &m_submenus.dispatcher()
+                                                                  : nullptr;
   if (input == nullptr) {
     return;
   }
@@ -1223,7 +1225,11 @@ void BrowserPage::pointer(const PointerEvent& event) {
 }
 
 std::optional<luciole::FileTooltipTarget> BrowserPage::fileTooltipAt(float x, float y) const {
-  if (!m_visible || overlay() || m_renameController.editingFile() || m_sidebar.drawerContains(x, y)) {
+  if (!m_savedSettings.showFileTooltips
+      || !m_visible
+      || overlay()
+      || m_renameController.editingFile()
+      || m_sidebar.drawerContains(x, y)) {
     return std::nullopt;
   }
   const luciole::BrowserController* controller = &browser();
@@ -1428,7 +1434,10 @@ void BrowserPage::keyboard(const KeyboardEvent& event) {
   if (m_previewController.selectionKey(event)) {
     return;
   }
-  if (m_popupSurface != nullptr) {
+  if (m_popupSurface != nullptr
+      || (m_dialogWindow != nullptr
+          && (m_connection.lastKeyboardSurface() == m_dialogWindow->wlSurface()
+              || m_dialogDropdown.owns(m_connection.lastKeyboardSurface())))) {
     if (m_trashController.key(event)) {
       return;
     }
@@ -1815,7 +1824,7 @@ void BrowserPage::dispatchAction(Action action, const luciole::ActionRequest& re
     }
   }
   runAction(action, request, targets);
-  if (!m_popupSurface && selectionAction) {
+  if (!popupHost() && selectionAction) {
     dispatcher().setFocus(m_list->focusArea());
   }
   m_browserDirty = true;
@@ -3746,6 +3755,9 @@ void BrowserPage::closePopup() {
   if (m_popupSurface != nullptr) {
     m_popupSurface->setSceneRoot(nullptr);
   }
+  if (m_dialogWindow != nullptr) {
+    m_dialogWindow->setSceneRoot(nullptr);
+  }
   m_dialogTier.reset();
   m_dialogShadow = nullptr;
   m_dialogPosition.reset();
@@ -3755,12 +3767,30 @@ void BrowserPage::closePopup() {
   m_menuController.menuClosed();
   syncPolling();
   m_popupSurface.reset();
+  m_dialogWindow.reset();
   m_popupDismiss = PopupDismiss::OutsideClick;
   dispatcher().setTextInputContext(m_surface->wlSurface(), &m_textInput);
   m_surface->requestLayout();
 }
 
-PopupSurface* BrowserPage::popupSurface() { return m_popupSurface.get(); }
+Surface* BrowserPage::popupHost() const {
+  if (m_popupSurface != nullptr) {
+    return m_popupSurface.get();
+  }
+  return m_dialogWindow.get();
+}
+
+Surface* BrowserPage::popupSurface() { return popupHost(); }
+
+xdg_surface* BrowserPage::popupXdgSurface() {
+  if (m_popupSurface != nullptr) {
+    return m_popupSurface->xdgSurface();
+  }
+  if (m_dialogWindow != nullptr) {
+    return m_dialogWindow->xdgSurface();
+  }
+  return nullptr;
+}
 
 InputDispatcher& BrowserPage::popupDispatcher() { return m_popupDispatcher; }
 
@@ -3892,7 +3922,8 @@ float BrowserPage::dialogWidth(DialogWidth width) const {
 }
 
 popup_chrome::Geometry BrowserPage::dialogGeometry(Flex& content) {
-  auto& renderer = (m_popupSurface ? m_popupSurface->renderTarget() : m_surface->renderTarget()).renderer();
+  auto* host = popupHost();
+  auto& renderer = (host ? host->renderTarget() : m_surface->renderTarget()).renderer();
   const float width = dialogWidth(m_previewController.quickPreviewExpanded() ? DialogWidth::Large : *m_dialogTier);
   // A width change moves an open dropdown's anchor.
   if (width != content.width()) {
@@ -3924,58 +3955,75 @@ std::pair<int, int> BrowserPage::dialogPosition(const popup_chrome::Geometry& ch
   };
 }
 
-void BrowserPage::showDialog(std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss) {
-  // The frame holds the shadow in the bleed around the dialog; only the dialog itself takes input.
+void BrowserPage::showDialog(std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss, bool windowed) {
   auto* content = root.get();
   content->setFlexGrow(1.0F);
-  auto frame = ui::column({.align = FlexAlign::Stretch}, std::move(root));
   closePopup();
   m_dialogTier = width;
-  // Measured before the popup exists so the first configure already has the final size.
+  // Measured before the surface exists so the first configure already has the final size.
   UiPhaseScope phase(UiPhase::Layout);
   const auto chrome = dialogGeometry(*content);
-  frame->setPadding(
-      static_cast<float>(chrome.bleed.up), static_cast<float>(chrome.bleed.right),
-      static_cast<float>(chrome.bleed.down), static_cast<float>(chrome.bleed.left)
-  );
-  if (auto* shadow = popup_chrome::addShadow(*frame, chrome, kDialogShadow, Style::scaledRadiusLg())) {
-    shadow->setParticipatesInLayout(false);
-    m_dialogShadow = shadow;
+  if (windowed) {
+    openWindowedDialog(std::move(root), content, chrome.contentWidth, chrome.contentHeight, "Settings");
+    if (!m_dialogWindow) {
+      return;
+    }
+  } else {
+    // The frame holds the shadow in the bleed around the dialog; only the dialog itself takes input.
+    auto frame = ui::column({.align = FlexAlign::Stretch}, std::move(root));
+    frame->setPadding(
+        static_cast<float>(chrome.bleed.up), static_cast<float>(chrome.bleed.right),
+        static_cast<float>(chrome.bleed.down), static_cast<float>(chrome.bleed.left)
+    );
+    if (auto* shadow = popup_chrome::addShadow(*frame, chrome, kDialogShadow, Style::scaledRadiusLg())) {
+      shadow->setParticipatesInLayout(false);
+      m_dialogShadow = shadow;
+    }
+    const auto position = dialogPosition(chrome);
+    openPopup(
+        std::move(frame), content, nullptr,
+        {.anchorX = position.first,
+         .anchorY = position.second,
+         .anchorWidth = 1,
+         .anchorHeight = 1,
+         .width = chrome.surfaceWidth,
+         .height = chrome.surfaceHeight,
+         .anchor = XDG_POSITIONER_ANCHOR_TOP_LEFT,
+         .gravity = XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT,
+         .constraintAdjustment =
+             XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y},
+        dismiss
+    );
+    if (!m_popupSurface) {
+      return;
+    }
+    m_dialogPosition = position;
+    popup_chrome::setContentInputRegion(*m_popupSurface, chrome);
   }
-  const auto position = dialogPosition(chrome);
-  openPopup(
-      std::move(frame), content, nullptr,
-      {.anchorX = position.first,
-       .anchorY = position.second,
-       .anchorWidth = 1,
-       .anchorHeight = 1,
-       .width = chrome.surfaceWidth,
-       .height = chrome.surfaceHeight,
-       .anchor = XDG_POSITIONER_ANCHOR_TOP_LEFT,
-       .gravity = XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT,
-       .constraintAdjustment =
-           XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y},
-      dismiss
-  );
-  if (!m_popupSurface) {
-    return;
-  }
-  m_dialogPosition = position;
-  popup_chrome::setContentInputRegion(*m_popupSurface, chrome);
   m_popupDispatcher.setFocusChangeCallback([this](InputArea*, InputArea* focused) {
     m_operations.revealFocus(focused);
     m_aboutController.revealFocus(focused);
     m_applicationChooser.revealFocus(focused);
-    if (m_popupSurface) {
-      m_popupSurface->requestLayout();
+    if (auto* host = popupHost()) {
+      host->requestLayout();
     }
   });
   luciole::focusFirstDialogControl(m_popupDispatcher);
-  m_popupSurface->requestLayout();
+  if (auto* host = popupHost()) {
+    host->requestLayout();
+  }
 }
 
 void BrowserPage::layoutDialogFrame() {
   const auto chrome = dialogGeometry(*m_activePopup.root());
+  if (m_dialogWindow != nullptr) {
+    if (chrome.contentWidth != m_dialogWindow->width() || chrome.contentHeight != m_dialogWindow->height()) {
+      const bool resizePending = std::exchange(m_dialogResizePending, false);
+      (void)m_dialogWindow->resize(chrome.contentWidth, chrome.contentHeight, false);
+      m_dialogResizePending = resizePending;
+    }
+    return;
+  }
   if (chrome.surfaceWidth != m_popupSurface->width() || chrome.surfaceHeight != m_popupSurface->height()) {
     // PopupSurface::resize invokes Surface::onConfigure synchronously, which would consume m_dialogResizePending
     // before the compositor's real configure arrives.
@@ -4004,6 +4052,76 @@ void BrowserPage::layoutDialogFrame() {
   }
 }
 
+void BrowserPage::configureDialogSurface(Surface& surface) {
+  surface.setRenderContext(&m_renderer);
+  surface.setAnimationManager(&m_animations);
+  m_activePopup.scene()->setAnimationManager(&m_animations);
+  surface.setSceneRoot(m_activePopup.scene());
+  m_popupDispatcher.setSceneRoot(m_activePopup.scene());
+  m_popupDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
+    m_connection.extension<luciole::DesktopIntegration>().setCursorShape(serial, shape);
+  });
+  surface.setPrepareFrameCallback([this, &surface](bool, bool) {
+    if (popupHost() != &surface) {
+      return;
+    }
+    UiPhaseScope phase(UiPhase::Layout);
+    m_previewController.layoutQuickPreview();
+    // Resize before binding the surface: binding fetches Mesa's back buffer, and a wl_egl_window resize after that
+    // only applies to the next frame, so this frame's old-size buffer would be shown stretched to the new size.
+    if (m_dialogTier) {
+      layoutDialogFrame();
+    }
+    if (!m_renderer.makeCurrent(surface.renderTarget())) {
+      return;
+    }
+    m_operations.layoutDialog();
+    m_aboutController.layoutDialog();
+    m_activePopup.scene()->arrange(
+        surface.renderTarget().renderer(),
+        {0, 0, static_cast<float>(surface.width()), static_cast<float>(surface.height())}
+    );
+    m_batchRename.syncTooltip(surface.renderTarget().renderer());
+    m_renameController.syncPlaceIconTooltip(surface.renderTarget().renderer());
+  });
+}
+
+void BrowserPage::openWindowedDialog(
+    std::unique_ptr<Flex> scene, Flex* content, std::uint32_t width, std::uint32_t height, std::string title
+) {
+  m_renameController.commitOrCancelInline();
+  m_fileKeys.clearTypeahead();
+  m_locationBar.clearCompletions();
+  dispatcher().setTextInputContext(nullptr, nullptr);
+  m_menuController.setMenu(nullptr);
+  syncPolling();
+  m_popupDismiss = PopupDismiss::Explicit;
+  m_activePopup.open(std::move(scene), content);
+  m_dialogWindow = std::make_unique<ToplevelSurface>(m_connection);
+  configureDialogSurface(*m_dialogWindow);
+  m_dialogWindow->setClosedCallback([this] { dismissPopup(); });
+  m_dialogWindow->setConfigureCallback([this](std::uint32_t, std::uint32_t) {
+    m_dialogResizePending = false;
+    if (m_dialogWindow != nullptr) {
+      m_dialogWindow->requestLayout();
+    }
+  });
+  ToplevelSurfaceConfig config{
+      .width = width,
+      .height = height,
+      .minWidth = width,
+      .minHeight = height,
+      .title = std::move(title),
+      .appId = {},
+      .parent = m_surface->xdgToplevel(),
+  };
+  if (!m_dialogWindow->initialize(m_connection.outputForSurface(m_surface->wlSurface()), config)) {
+    closePopup();
+  } else {
+    m_popupDispatcher.setTextInputContext(m_dialogWindow->wlSurface(), &m_textInput, true, m_dialogWindow->wlSurface());
+  }
+}
+
 void BrowserPage::openPopup(
     std::unique_ptr<Flex> scene, Flex* content, ContextMenuControl* menu, PopupSurfaceConfig config,
     PopupDismiss dismiss
@@ -4017,38 +4135,8 @@ void BrowserPage::openPopup(
   m_popupDismiss = dismiss;
   m_activePopup.open(std::move(scene), content);
   m_popupSurface = std::make_unique<PopupSurface>(m_connection);
-  m_popupSurface->setRenderContext(&m_renderer);
-  m_popupSurface->setAnimationManager(&m_animations);
+  configureDialogSurface(*m_popupSurface);
   m_popupSurface->setDismissedCallback([this] { dismissPopup(); });
-  m_activePopup.scene()->setAnimationManager(&m_animations);
-  m_popupSurface->setSceneRoot(m_activePopup.scene());
-  m_popupDispatcher.setSceneRoot(m_activePopup.scene());
-  m_popupDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
-    m_connection.extension<luciole::DesktopIntegration>().setCursorShape(serial, shape);
-  });
-  m_popupSurface->setPrepareFrameCallback([this](bool, bool) {
-    if (m_popupSurface == nullptr) {
-      return;
-    }
-    UiPhaseScope phase(UiPhase::Layout);
-    m_previewController.layoutQuickPreview();
-    // Resize before binding the surface: binding fetches Mesa's back buffer, and a wl_egl_window resize after that
-    // only applies to the next frame, so this frame's old-size buffer would be shown stretched to the new size.
-    if (m_dialogTier) {
-      layoutDialogFrame();
-    }
-    if (!m_renderer.makeCurrent(m_popupSurface->renderTarget())) {
-      return;
-    }
-    m_operations.layoutDialog();
-    m_aboutController.layoutDialog();
-    m_activePopup.scene()->arrange(
-        m_popupSurface->renderTarget().renderer(),
-        {0, 0, static_cast<float>(m_popupSurface->width()), static_cast<float>(m_popupSurface->height())}
-    );
-    m_batchRename.syncTooltip(m_popupSurface->renderTarget().renderer());
-    m_renameController.syncPlaceIconTooltip(m_popupSurface->renderTarget().renderer());
-  });
   m_popupSurface->setConfigureCallback([this](std::uint32_t, std::uint32_t) {
     if (std::exchange(m_dialogResizePending, false)
         && m_dialogPosition

@@ -84,6 +84,9 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   if (!config.appId.empty()) {
     xdg_toplevel_set_app_id(m_toplevel, config.appId.c_str());
   }
+  if (config.parent != nullptr) {
+    xdg_toplevel_set_parent(m_toplevel, config.parent);
+  }
   if (config.minWidth > 0 || config.minHeight > 0) {
     xdg_toplevel_set_min_size(
         m_toplevel, static_cast<std::int32_t>(config.minWidth), static_cast<std::int32_t>(config.minHeight)
@@ -174,6 +177,24 @@ void ToplevelSurface::setTitle(const std::string& title) {
   if (m_toplevel != nullptr) {
     xdg_toplevel_set_title(m_toplevel, title.c_str());
   }
+}
+
+bool ToplevelSurface::resize(std::uint32_t width, std::uint32_t height, bool commit) {
+  if (m_surface == nullptr || m_toplevel == nullptr) {
+    return false;
+  }
+  width = std::max(width, 1U);
+  height = std::max(height, 1U);
+  if (Surface::width() == width && Surface::height() == height) {
+    return true;
+  }
+  m_pendingWidth = width;
+  m_pendingHeight = height;
+  Surface::onConfigure(width, height);
+  if (commit) {
+    requestLayout();
+  }
+  return true;
 }
 
 void ToplevelSurface::showWindowMenu(std::uint32_t serial, std::int32_t x, std::int32_t y) {

@@ -19,6 +19,7 @@ struct ToplevelSurfaceConfig {
   std::uint32_t minHeight = 0;
   std::string title;
   std::string appId;
+  xdg_toplevel* parent = nullptr;
 };
 
 class ToplevelSurface : public Surface {
@@ -38,6 +39,7 @@ public:
   void toggleMaximized();
   void toggleFullscreen();
   void setTitle(const std::string& title);
+  bool resize(std::uint32_t width, std::uint32_t height, bool commit = true);
   void showWindowMenu(std::uint32_t serial, std::int32_t x, std::int32_t y);
   // Stops the window and notifies its owner once; does not destroy this object.
   void close();

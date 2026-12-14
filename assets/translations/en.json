@@ -1522,8 +1522,6 @@
       "truncated": "Truncated"
     },
     "tooltip": {
-      "bytes": "{count} byte",
-      "bytes-plural": "{count} bytes",
       "metadata-unavailable": "Metadata unavailable",
       "source-changed": "This item changed",
       "status": "Status",
@@ -1993,6 +1991,10 @@
     "error": {
       "save-failed": "Cannot save settings."
     },
+    "file-tooltips": {
+      "hint": "Show name, type, size, and modified date on hover",
+      "label": "File Hover Overlay"
+    },
     "expandable-folders": {
       "hint": "Expand folders in place in List view",
       "label": "Expandable Folders"
@@ -2348,6 +2350,10 @@
       "label": "When Typing",
       "search": "Search Subfolders",
       "select": "Select Names"
+    },
+    "video-extension-badge": {
+      "hint": "Show a subtle file extension pill on video thumbnails",
+      "label": "Video Format Badge"
     },
     "video-filmstrip": {
       "hint": "Draw sprocket borders on video thumbnails",

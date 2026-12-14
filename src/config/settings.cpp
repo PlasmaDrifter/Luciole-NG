@@ -534,6 +534,7 @@ namespace {
           P::ScrollLines, "scroll_lines", [](S& s) -> auto& { return s.scrollLines; },
           {between<1, 12>, "expected integer scroll lines from 1 to 12"}
       ),
+      describe(P::ShowFileTooltips, "show_file_tooltips", [](S& s) -> auto& { return s.showFileTooltips; }),
       describe(P::RememberRecent, "remember_recent", [](S& s) -> auto& { return s.rememberRecent; }),
       describe(P::ExpandableFolders, "expandable_folders", [](S& s) -> auto& { return s.expandableFolders; }),
       describe(P::CalculateFolderSizes, "calculate_folder_sizes", [](S& s) -> auto& { return s.calculateFolderSizes; }),
@@ -644,6 +645,9 @@ namespace {
       ),
       describe(P::FolderThumbnails, "folder_thumbnails", [](S& s) -> auto& { return s.thumbnails.folderThumbnails; }),
       describe(P::VideoFilmstrip, "video_filmstrip", [](S& s) -> auto& { return s.thumbnails.videoFilmstrip; }),
+      describe(
+          P::VideoExtensionBadge, "video_extension_badge", [](S& s) -> auto& { return s.presentation.videoExtensionBadge; }
+      ),
       describe(
           P::ThumbnailMaxFileMib, "thumbnail_max_file_mib", [](S& s) -> auto& { return s.thumbnails.maxFileMiB; },
           {between<1, 1024>, "expected an integer from 1 to 1024"}

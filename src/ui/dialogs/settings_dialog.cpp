@@ -220,6 +220,10 @@ SettingsDialog::SettingsDialog(
   addBool(
       P::VideoFilmstrip, i18n::tr("settings.video-filmstrip.label"), i18n::tr("settings.video-filmstrip.hint")
   );
+  addBool(
+      P::VideoExtensionBadge, i18n::tr("settings.video-extension-badge.label"),
+      i18n::tr("settings.video-extension-badge.hint")
+  );
   addNumber(
       P::ThumbnailMaxFileMib, i18n::tr("settings.thumbnail-size-limit.label"), {1, 1024}, "MiB",
       i18n::tr("settings.thumbnail-size-limit.hint")
@@ -401,6 +405,9 @@ void SettingsDialog::addViewsPage() {
   addNumber(
       P::ScrollLines, i18n::tr("settings.scroll-lines.label"), {1, 12}, "",
       i18n::tr("settings.scroll-lines.hint"), 1
+  );
+  addBool(
+      P::ShowFileTooltips, i18n::tr("settings.file-tooltips.label"), i18n::tr("settings.file-tooltips.hint")
   );
   card(i18n::tr("settings.card.dates-times"));
   addChoice(

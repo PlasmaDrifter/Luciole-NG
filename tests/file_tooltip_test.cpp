@@ -316,6 +316,13 @@ namespace {
       retired.show(first);
     }
     drain();
+    const auto large = root / "large.bin";
+    {
+      std::ofstream out(large, std::ios::binary);
+    }
+    fs::resize_file(large, 2ULL * 1024ULL * 1024ULL);
+    data.show(target(large));
+    wait([&] { return value(data, "Size").ends_with("MiB"); });
     const auto folder = root / "folder";
     fs::create_directory(folder);
     data.show(target(folder));

@@ -74,6 +74,8 @@ namespace luciole {
     std::vector<std::string> driveOrder;
     // Mouse wheel lines scrolled per notch in file views.
     int scrollLines = 2;
+    // Show metadata overlay tooltip when hovering files and folders.
+    bool showFileTooltips = true;
     // Add the files Luciole opens or chooses to the recent list other applications share.
     bool rememberRecent = true;
     bool expandableFolders = false;
@@ -182,6 +184,7 @@ namespace luciole {
     ShowTrash,
     DriveOrder,
     ScrollLines,
+    ShowFileTooltips,
     RememberRecent,
     ExpandableFolders,
     CalculateFolderSizes,
@@ -226,6 +229,7 @@ namespace luciole {
     ThumbnailPolicy,
     FolderThumbnails,
     VideoFilmstrip,
+    VideoExtensionBadge,
     ThumbnailMaxFileMib,
     ThumbnailCacheMib,
     TerminalCommand,
@@ -319,6 +323,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowTrash{Id::ShowTrash};
     static constexpr PreferenceKey<std::vector<std::string>> DriveOrder{Id::DriveOrder};
     static constexpr PreferenceKey<int> ScrollLines{Id::ScrollLines};
+    static constexpr PreferenceKey<bool> ShowFileTooltips{Id::ShowFileTooltips};
     static constexpr PreferenceKey<bool> RememberRecent{Id::RememberRecent};
     static constexpr PreferenceKey<bool> ExpandableFolders{Id::ExpandableFolders};
     static constexpr PreferenceKey<bool> CalculateFolderSizes{Id::CalculateFolderSizes};
@@ -363,6 +368,7 @@ namespace luciole {
     static constexpr PreferenceKey<luciole::ThumbnailPolicy> ThumbnailPolicy{Id::ThumbnailPolicy};
     static constexpr PreferenceKey<bool> FolderThumbnails{Id::FolderThumbnails};
     static constexpr PreferenceKey<bool> VideoFilmstrip{Id::VideoFilmstrip};
+    static constexpr PreferenceKey<bool> VideoExtensionBadge{Id::VideoExtensionBadge};
     static constexpr PreferenceKey<int> ThumbnailMaxFileMib{Id::ThumbnailMaxFileMib};
     static constexpr PreferenceKey<int> ThumbnailCacheMib{Id::ThumbnailCacheMib};
     static constexpr PreferenceKey<luciole::KeybindConfig> Keybinds{Id::Keybinds};

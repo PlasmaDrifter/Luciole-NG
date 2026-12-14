@@ -52,7 +52,8 @@ void DialogDropdown::reset() {
 
 void DialogDropdown::openSelectDropdown(const DropdownRequest& request, DropdownCallbacks callbacks) {
   auto* dialog = m_page.popupSurface();
-  if (!dialog) {
+  auto* xdgSurface = m_page.popupXdgSurface();
+  if (!dialog || !xdgSurface) {
     if (callbacks.onDismiss) {
       callbacks.onDismiss();
     }
@@ -65,7 +66,7 @@ void DialogDropdown::openSelectDropdown(const DropdownRequest& request, Dropdown
     m_dialogLifetime = std::make_shared<int>(0);
   }
   m_dropdown->setParent(
-      dialog->xdgSurface(), dialog->wlSurface(), m_connection.outputForSurface(m_page.surface().wlSurface())
+      xdgSurface, dialog->wlSurface(), m_connection.outputForSurface(m_page.surface().wlSurface())
   );
   const std::weak_ptr<int> lifetime = m_dialogLifetime;
   m_dropdown->openSelectDropdown(

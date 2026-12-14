@@ -49,6 +49,7 @@ namespace luciole {
     FilenameTruncation filenameTruncation = FilenameTruncation::Middle;
     DateFormat dateFormat = DateFormat::Iso;
     TimeFormat timeFormat = TimeFormat::Hour24;
+    bool videoExtensionBadge = false; // Subtle translucent extension pill on video thumbnails.
     bool operator==(const BrowsePresentation&) const = default;
   };
   enum class ActivationMode : std::uint8_t { SingleClick, DoubleClick };

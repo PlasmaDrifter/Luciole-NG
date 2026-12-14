@@ -171,7 +171,7 @@ bool SubmenuController::create(float width, float height) {
       .serial = m_page.popupSerial()
   };
   if (!m_surface->initializeAsChild(
-          menuSurface->xdgSurface(), m_connection.outputForSurface(m_page.surface().wlSurface()), config
+          m_page.popupXdgSurface(), m_connection.outputForSurface(m_page.surface().wlSurface()), config
       )) {
     close();
     return false;

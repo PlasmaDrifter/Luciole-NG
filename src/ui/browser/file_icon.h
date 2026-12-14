@@ -10,6 +10,7 @@ class ImageNode;
 class RectNode;
 class Flex;
 class Glyph;
+class Label;
 class TextureManager;
 
 namespace luciole {
@@ -18,6 +19,7 @@ namespace luciole {
     FileIcon(FileIconCache& cache, float size, ThumbnailService* thumbnails = nullptr);
     void bindFile(const DirectoryEntry& entry, ColorSpec foreground);
     void setEmblems(bool link, bool readOnly);
+    void setVideoExtensionBadge(bool enabled);
     void setThumbnailVisible(bool visible);
     void releaseFile(Renderer& renderer);
     ~FileIcon() override;
@@ -63,8 +65,12 @@ namespace luciole {
     ImageNode* m_collage = nullptr;
     Flex* m_linkEmblem = nullptr;
     Flex* m_readOnlyEmblem = nullptr;
+    Flex* m_videoBadge = nullptr;
     Glyph* m_linkGlyph = nullptr;
     Glyph* m_readOnlyGlyph = nullptr;
+    Label* m_videoBadgeLabel = nullptr;
+    bool m_videoExtensionBadge = false;
+    std::string m_videoExtensionText;
     SharedTextureCache::Lease m_texture;
     SharedTextureCache::Lease m_pendingTexture;
     std::shared_ptr<const LoadedImageFile> m_requestedPixels;

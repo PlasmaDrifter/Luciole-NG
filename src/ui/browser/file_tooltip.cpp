@@ -2,8 +2,10 @@
 
 #include "browser/time_format.h"
 #include "fs/file_query.h"
+#include "fs/gio_ptr.h"
 #include "i18n/i18n.h"
 
+#include <gio/gio.h>
 #include <utility>
 
 bool luciole::sameTooltipFile(const FileTooltipTarget& a, const FileTooltipTarget& b) {
@@ -96,11 +98,14 @@ std::vector<TooltipRow> luciole::FileTooltipData::rows() const {
   }
   rows.push_back({i18n::tr("common.type"), state.details.typeDescription.value_or(i18n::tr("common.unknown"))});
   if (state.details.type != FileType::Directory) {
-    rows.push_back(
-        {i18n::tr("common.size"),
-         state.details.size ? i18n::trp("preview.tooltip.bytes", static_cast<long>(*state.details.size))
-                            : i18n::tr("common.unknown")}
-    );
+    std::string sizeText;
+    if (state.details.size) {
+      const luciole::GString formatted(g_format_size_full(*state.details.size, G_FORMAT_SIZE_IEC_UNITS));
+      sizeText = formatted ? formatted.get() : i18n::tr("common.unknown");
+    } else {
+      sizeText = i18n::tr("common.unknown");
+    }
+    rows.push_back({i18n::tr("common.size"), std::move(sizeText)});
   }
   rows.push_back(
       {i18n::tr("common.modified"), formatExactTimestamp(state.details.modifiedSeconds, state.target->timeFormat, true)}

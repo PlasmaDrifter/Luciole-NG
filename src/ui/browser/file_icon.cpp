@@ -10,10 +10,36 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <tuple>
 #include <utility>
+
+namespace {
+  std::string videoExtensionLabel(const luciole::DirectoryEntry& entry) {
+    if (entry.type != luciole::FileType::Regular || !entry.contentType.value_or("").starts_with("video/")) {
+      return {};
+    }
+    const auto dot = entry.name.rfind('.');
+    if (dot == std::string::npos || dot == 0 || dot + 1 >= entry.name.size()) {
+      return {};
+    }
+    const std::string_view ext = std::string_view(entry.name).substr(dot + 1);
+    if (ext.size() > 6) {
+      return {};
+    }
+    std::string label = ".";
+    label.reserve(ext.size() + 1);
+    for (unsigned char ch : ext) {
+      if (ch > 0x7F || !std::isalnum(ch)) {
+        return {};
+      }
+      label.push_back(static_cast<char>(std::toupper(ch)));
+    }
+    return label;
+  }
+} // namespace
 
 luciole::FileIcon::FileIcon(FileIconCache& cache, float size, ThumbnailService* thumbnails)
     : m_cache(cache), m_thumbnails(thumbnails), m_size(size) {
@@ -50,6 +76,27 @@ luciole::FileIcon::FileIcon(FileIconCache& cache, float size, ThumbnailService* 
         )
     );
   }
+  addChild(
+      ui::row(
+          {.out = &m_videoBadge,
+           .align = FlexAlign::Center,
+           .justify = FlexJustify::Center,
+           .paddingV = 2.0F,
+           .paddingH = 5.0F,
+           .fill = fixedColorSpec(Color{0.0F, 0.0F, 0.0F, 0.48F}),
+           .radius = 5.0F,
+           .border = fixedColorSpec(Color{1.0F, 1.0F, 1.0F, 0.18F}),
+           .visible = false,
+           .participatesInLayout = false},
+          ui::label(
+              {.out = &m_videoBadgeLabel,
+               .text = "",
+               .fontSize = 10.0F,
+               .fontWeight = FontWeight::Bold,
+               .color = fixedColorSpec(Color{1.0F, 1.0F, 1.0F, 0.88F})}
+          )
+      )
+  );
   setHitTestVisible(false);
 }
 luciole::FileIcon::~FileIcon() {
@@ -58,6 +105,7 @@ luciole::FileIcon::~FileIcon() {
 }
 void luciole::FileIcon::bind(const FileIconSource& source, ColorSpec foreground) {
   setEmblems(false, false);
+  m_videoExtensionText.clear();
   if (!m_thumbnailSource && source == m_source && foreground == m_foreground) {
     return;
   }
@@ -106,6 +154,7 @@ void luciole::FileIcon::bindFile(const DirectoryEntry& entry, ColorSpec foregrou
     m_thumbnailPixels = 0;
     m_newItem = m_newItem || !sameEntry;
     m_thumbnailSource = entry;
+    m_videoExtensionText = videoExtensionLabel(entry);
   }
   if (!sameHandle) {
     const auto nextSource = iconSource(entry.icon);
@@ -126,6 +175,12 @@ void luciole::FileIcon::setEmblems(bool link, bool readOnly) {
     markLayoutDirty();
   }
 }
+void luciole::FileIcon::setVideoExtensionBadge(bool enabled) {
+  if (m_videoExtensionBadge != enabled) {
+    m_videoExtensionBadge = enabled;
+    markLayoutDirty();
+  }
+}
 void luciole::FileIcon::setThumbnailVisible(bool visible) {
   if (m_thumbnailVisible != visible) {
     m_thumbnailVisible = visible;
@@ -139,6 +194,7 @@ void luciole::FileIcon::setThumbnailVisible(bool visible) {
 }
 void luciole::FileIcon::releaseFile(Renderer&) {
   setEmblems(false, false);
+  m_videoExtensionText.clear();
   const bool changed = m_prepared || m_thumbnailSource || m_thumbnail || m_asset || !m_texture.empty();
   m_prepared.reset();
   m_thumbnailSource.reset();
@@ -460,6 +516,29 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   }
   if (m_readOnlyEmblem->visible()) {
     m_readOnlyEmblem->arrange(renderer, {left + imageWidth - badgeSize, bottom - badgeSize, badgeSize, badgeSize});
+  }
+  const bool hasVideoThumbnail =
+      m_previewHeight <= 0.0F && m_thumbnail && m_thumbnail->pixels && !symbolic && texture.width > 0 && texture.height > 0;
+  const bool canShowVideoBadge = m_videoExtensionBadge && hasVideoThumbnail && !m_videoExtensionText.empty()
+      && imageWidth >= 48.0F && imageHeight >= 32.0F;
+  if (canShowVideoBadge) {
+    const float fontSize = std::clamp(m_size * 0.14F, 8.5F, 11.5F);
+    m_videoBadgeLabel->setText(m_videoExtensionText);
+    m_videoBadgeLabel->setFontSize(fontSize);
+    const auto badgeMeasured = m_videoBadge->measure(renderer, LayoutConstraints::unconstrained());
+    const float inset = std::clamp(imageWidth * 0.04F, 4.0F, 8.0F);
+    if (badgeMeasured.width + inset * 2.0F <= imageWidth * 0.75F) {
+      m_videoBadge->setVisible(true);
+      m_videoBadge->arrange(
+          renderer,
+          {left + imageWidth - badgeMeasured.width - inset, (bottom - imageHeight) + inset, badgeMeasured.width,
+           badgeMeasured.height}
+      );
+    } else {
+      m_videoBadge->setVisible(false);
+    }
+  } else {
+    m_videoBadge->setVisible(false);
   }
 }
 void luciole::FileIcon::doInvalidateGpuResources(Renderer&) {

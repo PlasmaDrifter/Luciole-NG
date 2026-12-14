@@ -32,8 +32,10 @@ class MillerView;
 class OperationJob;
 class PageJobs;
 class PopupSurface;
+class Surface;
 class TextInputClient;
 class VirtualGridView;
+struct xdg_surface;
 
 // Whether a click outside a popup closes it. Menus and popovers use OutsideClick; forms keep Explicit so typed input
 // is never lost to a stray click.
@@ -203,8 +205,10 @@ public:
   // Its height follows its content, capped by the window. While it stays open its top edge stays put, so
   // switching to a shorter or taller page or tab only moves the bottom edge.
   // `dismiss` OutsideClick closes it on a click outside, like a popover.
-  virtual void
-  showDialog(std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit) = 0;
+  virtual void showDialog(
+      std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit,
+      bool windowed = false
+  ) = 0;
   // The content width a dialog of tier `width` gets in the window now; for content laid out at a fixed width.
   virtual float dialogWidth(DialogWidth width) const = 0;
   // Closes the active dialog on the next main loop iteration.
@@ -212,7 +216,8 @@ public:
   // Closes the active dialog now.
   virtual void closePopup() = 0;
   // Null while no popup is shown.
-  virtual PopupSurface* popupSurface() = 0;
+  virtual Surface* popupSurface() = 0;
+  virtual xdg_surface* popupXdgSurface() = 0;
   virtual InputDispatcher& popupDispatcher() = 0;
   virtual ActivePopup& activePopup() = 0;
   // Select dropdown host for dialog roots: setPopupContext(&dialogDropdown()).

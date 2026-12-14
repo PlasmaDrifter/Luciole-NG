@@ -408,12 +408,14 @@ namespace {
     const std::array edits{
         luciole::OverrideEdit{P::Density, luciole::ViewDensity::Compact},
         luciole::OverrideEdit{P::ShowSizeCaption, true}, luciole::OverrideEdit{P::ShowTypeCaption, false},
-        luciole::OverrideEdit{P::ShowModifiedCaption, true}, luciole::OverrideEdit{P::ShowEmblems, true}
+        luciole::OverrideEdit{P::ShowModifiedCaption, true}, luciole::OverrideEdit{P::ShowEmblems, true},
+        luciole::OverrideEdit{P::VideoExtensionBadge, true}
     };
     TEST_CHECK(settings.saveOverrides(edits) == State::Durable);
     luciole::ConfigService restored(fixture.paths());
     TEST_CHECK(restored.reload());
-    const luciole::BrowsePresentation expected{luciole::ViewDensity::Compact, {true, false, true}, true};
+    luciole::BrowsePresentation expected{luciole::ViewDensity::Compact, {true, false, true}, true};
+    expected.videoExtensionBadge = true;
     TEST_CHECK(restored.settings().browser.presentation == expected && restored.settings().browser.showHidden);
     const auto before = read(fixture.paths().overrides);
     const std::array invalid{luciole::OverrideEdit{P::Density, static_cast<luciole::ViewDensity>(255)}};
@@ -422,7 +424,8 @@ namespace {
     const std::array reset{
         luciole::OverrideEdit{P::Density, std::nullopt}, luciole::OverrideEdit{P::ShowSizeCaption, std::nullopt},
         luciole::OverrideEdit{P::ShowTypeCaption, std::nullopt},
-        luciole::OverrideEdit{P::ShowModifiedCaption, std::nullopt}, luciole::OverrideEdit{P::ShowEmblems, std::nullopt}
+        luciole::OverrideEdit{P::ShowModifiedCaption, std::nullopt}, luciole::OverrideEdit{P::ShowEmblems, std::nullopt},
+        luciole::OverrideEdit{P::VideoExtensionBadge, std::nullopt}
     };
     TEST_CHECK(restored.saveOverrides(reset) == State::Durable);
     const luciole::BrowsePresentation inherited{luciole::ViewDensity::Comfortable, {false, true, false}, false};
@@ -1633,6 +1636,7 @@ namespace {
     TEST_CHECK(loaded->browser.highlightOpacity == 1.0);
     TEST_CHECK(loaded->browser.hoverOpacity == 1.0);
     TEST_CHECK(loaded->browser.scrollLines == 2);
+    TEST_CHECK(loaded->browser.showFileTooltips);
     TEST_CHECK(loaded->browser.driveOrder.empty());
     luciole::ConfigService config(fixture.paths());
     TEST_CHECK(config.reload());
@@ -1645,6 +1649,7 @@ namespace {
         luciole::OverrideEdit{P::HoverOpacity, 0.5},
         luciole::OverrideEdit{P::ViewMode, luciole::ViewMode::Compact},
         luciole::OverrideEdit{P::ScrollLines, 5},
+        luciole::OverrideEdit{P::ShowFileTooltips, false},
         luciole::OverrideEdit{P::DriveOrder, std::vector<std::string>{"mount:a", "root"}}
     };
     TEST_CHECK(config.saveOverrides(edits) == luciole::AtomicWriteState::Durable);
@@ -1658,6 +1663,7 @@ namespace {
         && config.settings().browser.hoverOpacity == 0.5
         && config.settings().browser.viewMode == luciole::ViewMode::Compact
         && config.settings().browser.scrollLines == 5
+        && !config.settings().browser.showFileTooltips
         && config.settings().browser.driveOrder == std::vector<std::string>({"mount:a", "root"})
     );
     for (const auto* line :

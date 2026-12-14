@@ -446,7 +446,10 @@ void OperationsController::layoutDialog() {
   if (m_view) {
     const auto width = static_cast<std::uint32_t>(popupWidth(static_cast<float>(m_page.surface().width())));
     const auto height = static_cast<std::uint32_t>(popupHeight(m_count));
-    auto* popup = m_page.popupSurface();
+    auto* popup = dynamic_cast<PopupSurface*>(m_page.popupSurface());
+    if (popup == nullptr) {
+      return;
+    }
     const bool resized = popup->width() != width || popup->height() != height;
     if (resized) {
       (void)popup->resize(width, height, false);
