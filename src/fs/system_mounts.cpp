@@ -1,5 +1,7 @@
 #include "fs/system_mounts.h"
 
+#include "fs/background_job.h"
+
 #include "fs/file_error.h"
 #include "fs/gio_interop.h"
 #include "fs/posix_fd.h"
@@ -642,6 +644,16 @@ luciole::mergeMountConfiguration(std::vector<MountConfiguration> result, std::sp
     }
   }
   return result;
+}
+
+void luciole::warmSystemMounts() {
+  runJob<bool>(
+      [] {
+        discoverSystemMountsOnce({});
+        return true;
+      },
+      [](JobResult<bool>) {}
+  );
 }
 
 luciole::OpenedSystemMount

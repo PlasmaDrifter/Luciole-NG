@@ -77,9 +77,19 @@ namespace {
     const SortOptions created{.field = SortField::Created, .descending = true, .grouping = luciole::Grouping::Type};
     const std::vector<FolderViewEntry> entries{
         {.uri = "file:///home/user/Downloads",
-         .view = {.sort = created, .mode = std::nullopt, .gridIconSize = 128, .listIconSize = std::nullopt}},
+         .view =
+             {.sort = created,
+              .mode = std::nullopt,
+              .gridIconSize = 128,
+              .listIconSize = std::nullopt,
+              .showThumbnails = std::nullopt}},
         {.uri = "file:///home/user/Pictures",
-         .view = {.sort = std::nullopt, .mode = ViewMode::Grid, .gridIconSize = std::nullopt, .listIconSize = 48}},
+         .view =
+             {.sort = std::nullopt,
+              .mode = ViewMode::Grid,
+              .gridIconSize = std::nullopt,
+              .listIconSize = 48,
+              .showThumbnails = false}},
         {.uri = "file:///home/user/Empty", .view = {}},
     };
     TEST_CHECK(store.save(entries) != luciole::AtomicWriteState::NotCommitted);
@@ -124,7 +134,11 @@ namespace {
     TEST_CHECK(
         store.entries().front().view
         == (FolderView{
-            .sort = std::nullopt, .mode = ViewMode::List, .gridIconSize = std::nullopt, .listIconSize = std::nullopt
+            .sort = std::nullopt,
+            .mode = ViewMode::List,
+            .gridIconSize = std::nullopt,
+            .listIconSize = std::nullopt,
+            .showThumbnails = std::nullopt
         })
     );
 
@@ -146,7 +160,8 @@ namespace {
            .view = {.sort = SortOptions{.field = SortField::Modified, .descending = true},
                     .mode = ViewMode::Grid,
                     .gridIconSize = std::nullopt,
-                    .listIconSize = std::nullopt}}
+                    .listIconSize = std::nullopt,
+                    .showThumbnails = std::nullopt}}
       );
     }
     TEST_CHECK(store.save(entries) != luciole::AtomicWriteState::NotCommitted);
@@ -161,7 +176,8 @@ namespace {
          .view = {.sort = std::nullopt,
                   .mode = ViewMode::List,
                   .gridIconSize = std::nullopt,
-                  .listIconSize = std::nullopt}}
+                  .listIconSize = std::nullopt,
+                  .showThumbnails = std::nullopt}}
     );
     TEST_CHECK(store.save(more) != luciole::AtomicWriteState::NotCommitted);
     FolderViewStore reloaded(fixture.state());
@@ -242,7 +258,13 @@ namespace {
     TEST_CHECK(reloaded.error().empty());
     TEST_CHECK(
         reloaded.lookup(downloads)
-        == (FolderView{.sort = created, .mode = ViewMode::Grid, .gridIconSize = 160, .listIconSize = 48})
+        == (FolderView{
+            .sort = created,
+            .mode = ViewMode::Grid,
+            .gridIconSize = 160,
+            .listIconSize = 48,
+            .showThumbnails = std::nullopt
+        })
     );
     TEST_CHECK(reloaded.lookup(documents) == FolderView{});
     reloaded.reset(downloads);

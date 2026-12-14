@@ -50,6 +50,7 @@ namespace luciole {
       m_presentation = presentation;
       m_readOnly = readOnly;
     }
+    void setThumbnailsEnabled(bool enabled) { m_thumbnailsEnabled = enabled; }
     void setGridIconSize(float size) { m_gridIconSize = size; }
     // List, Compact, and Columns rows; 0 keeps the view's default size.
     void setRowIconSize(int size) { m_rowIconSize = size; }
@@ -97,6 +98,7 @@ namespace luciole {
     BrowsePresentation m_presentation;
     std::optional<bool> m_readOnly;
     bool m_folderSizes = false;
+    bool m_thumbnailsEnabled = true;
     float m_gridIconSize = static_cast<float>(kDefaultGridIconSize);
     int m_rowIconSize = 0;
     DetailsColumns m_columns;

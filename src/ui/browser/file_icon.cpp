@@ -181,6 +181,16 @@ void luciole::FileIcon::setVideoExtensionBadge(bool enabled) {
     markLayoutDirty();
   }
 }
+void luciole::FileIcon::setThumbnailsEnabled(bool enabled) {
+  if (m_thumbnailsEnabled != enabled) {
+    m_thumbnailsEnabled = enabled;
+    if (!enabled) {
+      m_thumbnail.reset();
+      m_thumbnailPixels = 0;
+    }
+    markLayoutDirty();
+  }
+}
 void luciole::FileIcon::setThumbnailVisible(bool visible) {
   if (m_thumbnailVisible != visible) {
     m_thumbnailVisible = visible;
@@ -426,7 +436,7 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
       m_thumbnail.reset();
       m_thumbnailPixels = 0;
     }
-  } else if (m_thumbnails && (isRegular || isFolder)) {
+  } else if (m_thumbnails && m_thumbnailsEnabled && (isRegular || isFolder)) {
     if (pixels != m_thumbnailPixels || !m_thumbnails->touch(m_thumbnail, m_thumbnailVisible)) {
       m_thumbnail = m_thumbnails->request(*m_thumbnailSource, pixels, m_thumbnailVisible);
       m_thumbnailPixels = pixels;

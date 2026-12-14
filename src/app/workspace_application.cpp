@@ -14,6 +14,7 @@
 #include "core/ui_phase.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "fs/gio_ptr.h"
+#include "fs/system_mounts.h"
 #include "i18n/i18n.h"
 #include "platform/desktop_integration.h"
 #include "render/animation/motion_service.h"
@@ -205,6 +206,10 @@ WorkspaceApplication::WorkspaceApplication(
       page->driveUsageChanged();
     }
   });
+  luciole::warmSystemMounts();
+  m_drivesStarted = true;
+  m_drives.start();
+  luciole::startupTrace("drives-started");
   m_icons.setChangedCallback([this] {
     for (auto& [id, page] : m_pages) {
       (void)id;

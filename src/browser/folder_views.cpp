@@ -184,6 +184,10 @@ void luciole::FolderViewService::setListIconSize(const Location& location, int s
   m_state->edit(location, [&](FolderView& view) { view.listIconSize = size; });
 }
 
+void luciole::FolderViewService::setShowThumbnails(const Location& location, bool show) {
+  m_state->edit(location, [&](FolderView& view) { view.showThumbnails = show; });
+}
+
 void luciole::FolderViewService::reset(const Location& location) {
   m_state->edit(location, [](FolderView& view) { view = {}; });
 }

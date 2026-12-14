@@ -28,6 +28,7 @@ namespace luciole {
     void setModeBatch(std::span<const Location> locations, ViewMode mode);
     void setGridIconSize(const Location& location, int size);
     void setListIconSize(const Location& location, int size);
+    void setShowThumbnails(const Location& location, bool show);
     void reset(const Location& location);
     bool busy() const;
     // The last load or save problem, or empty.

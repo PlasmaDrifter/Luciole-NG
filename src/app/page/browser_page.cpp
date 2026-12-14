@@ -2739,8 +2739,18 @@ void BrowserPage::setViewMode(luciole::ViewMode mode) {
   showViewMode(browser().viewport().mode);
 }
 
+bool BrowserPage::folderViewEnabled() const { return m_folderView.enabled(); }
+
 std::optional<luciole::ViewMode> BrowserPage::folderViewModeFor(const luciole::Location& folder) const {
   return m_folderView.modeFor(folder);
+}
+
+bool BrowserPage::folderShowThumbnailsFor(const luciole::Location& folder) const {
+  return m_folderView.showThumbnailsFor(folder);
+}
+
+void BrowserPage::setFolderShowThumbnails(const luciole::Location& folder, bool show) {
+  m_folderView.setShowThumbnails(folder, show);
 }
 
 void BrowserPage::applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
@@ -2996,8 +3006,10 @@ void BrowserPage::syncBrowser() {
   m_gridAdapter.setGridIconSize(gridIconSize());
   m_listAdapter.setRowIconSize(m_listIconSize);
   m_compactAdapter.setRowIconSize(m_listIconSize);
-  forEachRegularAdapter([this, &snapshot](luciole::FileViewAdapter& adapter) {
+  const bool thumbnailsEnabled = !browser().folderView() || browser().folderView()->showThumbnails.value_or(true);
+  forEachRegularAdapter([this, &snapshot, thumbnailsEnabled](luciole::FileViewAdapter& adapter) {
     adapter.setPresentation(m_savedSettings.presentation, snapshot.metadata.filesystem.readOnly);
+    adapter.setThumbnailsEnabled(thumbnailsEnabled);
   });
   applyRegularListGeometry();
   const auto& sort = model.sort();
@@ -3203,14 +3215,18 @@ void BrowserPage::prepareFrame(bool, bool layout) {
   }
   if (m_miller.enabled() && m_browserDirty) {
     for (const auto& column : m_miller.columns()) {
-      m_thumbnails.synchronizeSources(column->browser->model().snapshot());
+      if (!column->browser->folderView() || column->browser->folderView()->showThumbnails.value_or(true)) {
+        m_thumbnails.synchronizeSources(column->browser->model().snapshot());
+      }
     }
   }
   const auto& thumbnailSnapshot = browser().model().snapshot();
   if (m_thumbnailContext != browser().contextSerial() || thumbnailSnapshot.generation != m_thumbnailRevision) {
     m_thumbnailRevision = thumbnailSnapshot.generation;
     m_thumbnailContext = browser().contextSerial();
-    m_thumbnails.synchronizeSources(thumbnailSnapshot);
+    if (!browser().folderView() || browser().folderView()->showThumbnails.value_or(true)) {
+      m_thumbnails.synchronizeSources(thumbnailSnapshot);
+    }
   }
   if (m_visible && active()) {
     if (const auto pending = std::exchange(m_pendingOperation, {}); pending && m_jobs.find(pending->first)) {

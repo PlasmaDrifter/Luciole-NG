@@ -20,6 +20,7 @@ namespace luciole {
     void bindFile(const DirectoryEntry& entry, ColorSpec foreground);
     void setEmblems(bool link, bool readOnly);
     void setVideoExtensionBadge(bool enabled);
+    void setThumbnailsEnabled(bool enabled);
     void setThumbnailVisible(bool visible);
     void releaseFile(Renderer& renderer);
     ~FileIcon() override;
@@ -50,6 +51,7 @@ namespace luciole {
     std::shared_ptr<const FileIconImage> m_thumbnail;
     int m_thumbnailPixels = 0;
     bool m_metadataPending = false;
+    bool m_thumbnailsEnabled = true;
     bool m_thumbnailVisible = true;
     float m_size;
     float m_previewHeight = 0;

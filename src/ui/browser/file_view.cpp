@@ -127,7 +127,8 @@ namespace {
         const luciole::DirectoryEntry& entry, std::string_view typeLabel, bool selected, bool ring, bool hovered,
         luciole::DetailsColumns columns, luciole::DetailsColumnOrder order, bool cut, bool path, float iconSize,
         luciole::BrowsePresentation presentation, bool readOnly, const luciole::TreeRowInfo& tree,
-        std::string_view folderSize, std::string_view folderItems, bool renaming, bool compact = false
+        std::string_view folderSize, std::string_view folderItems, bool renaming, bool compact = false,
+        bool thumbnailsEnabled = true
     ) {
       m_compact = compact;
       m_tree = tree;
@@ -154,6 +155,7 @@ namespace {
       m_icon->setIconSize(m_iconSize);
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       m_icon->setVideoExtensionBadge(presentation.videoExtensionBadge);
+      m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_name->setText(tree.status.empty() ? entry.displayName() : entry.displayName() + " · " + tree.status);
       m_name->setEllipsize(
           presentation.filenameTruncation == luciole::FilenameTruncation::Middle ? TextEllipsize::Middle
@@ -322,7 +324,8 @@ namespace {
 
     void bind(
         const luciole::DirectoryEntry& entry, std::string_view typeLabel, bool selected, bool ring, bool hovered,
-        float iconSize, bool cut, luciole::BrowsePresentation presentation, bool readOnly, bool renaming
+        float iconSize, bool cut, luciole::BrowsePresentation presentation, bool readOnly, bool renaming,
+        bool thumbnailsEnabled = true
     ) {
       const bool chosen = selected && !renaming;
       const bool hover = hovered && !renaming;
@@ -338,6 +341,7 @@ namespace {
       m_icon->bindFile(entry, itemContent(chosen, hover, ColorRole::OnSurface));
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       m_icon->setVideoExtensionBadge(presentation.videoExtensionBadge);
+      m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       const std::array captionText{
           presentation.captions.size ? fileSize(entry) : std::string{},
           presentation.captions.type ? std::string(typeLabel) : std::string{},
@@ -611,7 +615,7 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
     if (m_mode == ViewMode::Grid) {
       static_cast<FileTile&>(tile).bind(
           *entry, model.typeLabel(id), selected, ring, hovered, m_gridIconSize, m_cut && m_cut(entry->location()),
-          m_presentation, readOnly, renaming
+          m_presentation, readOnly, renaming, m_thumbnailsEnabled
       );
     } else {
       std::string folderSize;
@@ -635,7 +639,7 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
           m_mode == ViewMode::Miller ? millerRowIconSize(m_presentation, m_rowIconSize)
                                      : fileRowIconSize(m_rowIconSize),
           m_presentation, readOnly, m_mode == ViewMode::List ? m_browser.treeRow(id) : TreeRowInfo{}, folderSize,
-          folderItems, renaming, m_mode == ViewMode::Compact
+          folderItems, renaming, m_mode == ViewMode::Compact, m_thumbnailsEnabled
       );
     }
   }

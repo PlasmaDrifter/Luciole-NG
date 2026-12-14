@@ -1639,13 +1639,25 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     scan->local = scan->local && localPath;
     icons.setLocalFolder(localPath.get());
     if (scan->local) {
-      runJob<OpenedSystemMount>(
+      struct LocalJobResult {
+        OpenedSystemMount mount;
+        std::optional<NativeListing> listing;
+      };
+      runJob<LocalJobResult>(
           scan->preparation,
-          [location = *snapshot.location, token = scan->preparation] {
-            return openSystemMountWithConfig(location, token);
+          [location = *snapshot.location, token = scan->preparation, path = std::string(localPath.get()),
+           limit = entryLimit,
+           cancellable = GioPtr<GCancellable>(G_CANCELLABLE(g_object_ref(scan->cancellable.get()))),
+           catalogue = catalogueEnabled && !resolveId] {
+            LocalJobResult out;
+            out.mount = openSystemMountWithConfig(location, token);
+            if (!token.cancelled() && g_cancellable_is_cancelled(cancellable.get()) == FALSE) {
+              out.listing = listNativeFolder(path, limit, cancellable.get(), catalogue);
+            }
+            return out;
           },
           [weak = weak_from_this(), pending = scan,
-           path = std::string(localPath.get())](JobResult<OpenedSystemMount> result) {
+           path = std::string(localPath.get())](JobResult<LocalJobResult> result) {
             const auto state = weak.lock();
             if (!state || state->scan != pending || pending->preparation.cancelled()) {
               return;
@@ -1654,8 +1666,8 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
               state->complete(result.error());
               return;
             }
-            pending->mount = std::move(result->root);
-            state->automountConfig = std::move(result->configuration);
+            pending->mount = std::move(result->mount.root);
+            state->automountConfig = std::move(result->mount.configuration);
             state->automount = pending->mount.valid();
             if (pending->mount.valid()) {
               state->networkFs = true;
@@ -1670,7 +1682,10 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
               state->watch();
             }
             state->queryMetadata();
-            state->listNatively(path);
+            if (result->listing) {
+              pending->path = path;
+              state->listed(std::move(*result->listing));
+            }
           }
       );
     } else {

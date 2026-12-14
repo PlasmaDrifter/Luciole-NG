@@ -98,7 +98,7 @@ namespace {
     if (entry.radio) {
       return entry.toggleState == 1 ? "circle-dot" : "circle";
     }
-    return entry.toggleState == 1 ? "check" : "";
+    return entry.toggleState == 1 ? "square-check" : "square";
   }
 
   bool hasGlyph(const ContextMenuControlEntry& entry) { return !entry.glyph.empty(); }
@@ -445,12 +445,17 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       const float glyphSlotWidth = glyphSlot(reserveGlyph, scale, m_bodyText);
       const float indent = entryIndent(entry, scale);
       const std::string_view toggleGlyph = toggleGlyphName(entry);
+      const bool activeToggle = entry.toggleState == 1;
+      const bool inactiveToggle = entry.toggleState == 0;
       if (!toggleGlyph.empty()) {
         auto glyph = ui::glyph({
             .out = &togglePtr,
             .glyph = std::string(toggleGlyph),
             .glyphSize = glyphSize,
-            .color = entry.enabled ? enabledItemColor(entry.destructive) : disabledItemColor(entry.destructive),
+            .color = !entry.enabled ? disabledItemColor(entry.destructive)
+                : activeToggle      ? colorSpecFromRole(ColorRole::Primary)
+                : inactiveToggle    ? colorSpecFromRole(ColorRole::OnSurfaceVariant)
+                                    : enabledItemColor(entry.destructive),
         });
         glyph->measure(renderer);
         glyph->setPosition(8.0F * scale + indent, (rowHeight - glyph->height()) * 0.5F);
@@ -592,7 +597,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
     };
     if (rowBgPtr != nullptr && labelPtr != nullptr) {
       visual.apply = [rowBgPtr, labelPtr, shortcutPtr, togglePtr, iconPtr, chevronPtr, interactive, separator,
-                      header = entry.header, destructive = entry.destructive](bool focused, bool hovered) {
+                      header = entry.header, destructive = entry.destructive, activeToggle = entry.toggleState == 1,
+                      inactiveToggle = entry.toggleState == 0](bool focused, bool hovered) {
         const ItemStateColors rest{
             .fill = clearColorSpec(),
             .label = interactive ? enabledItemColor(destructive) : disabledItemColor(destructive),
@@ -618,7 +624,13 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           shortcutPtr->setColor(shortcutColor(foreground, interactive, focused || hovered));
         }
         if (togglePtr != nullptr) {
-          togglePtr->setColor(foreground);
+          if (!focused && !hovered && interactive && activeToggle) {
+            togglePtr->setColor(colorSpecFromRole(ColorRole::Primary));
+          } else if (!focused && !hovered && interactive && inactiveToggle) {
+            togglePtr->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
+          } else {
+            togglePtr->setColor(foreground);
+          }
         }
         if (iconPtr != nullptr) {
           iconPtr->setColor(foreground);

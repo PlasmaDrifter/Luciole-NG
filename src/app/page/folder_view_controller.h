@@ -29,6 +29,8 @@ public:
   bool customized() const;
   bool sortCustomized() const;
   std::optional<luciole::ViewMode> modeFor(const luciole::Location& folder) const;
+  bool showThumbnailsFor(const luciole::Location& folder) const;
+  void setShowThumbnails(const luciole::Location& folder, bool show);
   void applyModeToFolder(const luciole::Location& folder, luciole::ViewMode mode, bool recursive);
   // Saves `sort` as the current folder's. False when per-folder views are off or no folder is open: the change is
   // then the default's.

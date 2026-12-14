@@ -35,6 +35,22 @@ std::optional<luciole::ViewMode> FolderViewController::modeFor(const luciole::Lo
   return view ? view->mode : std::nullopt;
 }
 
+bool FolderViewController::showThumbnailsFor(const luciole::Location& folder) const {
+  if (!enabled()) {
+    return true;
+  }
+  const auto view = m_views->lookup(folder);
+  return view && view->showThumbnails ? *view->showThumbnails : true;
+}
+
+void FolderViewController::setShowThumbnails(const luciole::Location& folder, bool show) {
+  if (!enabled()) {
+    m_page.actionError(i18n::tr("actions.view.per-folder-off"));
+    return;
+  }
+  m_views->setShowThumbnails(folder, show);
+}
+
 void FolderViewController::applyModeToFolder(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
   if (mode == luciole::ViewMode::Miller) {
     return;

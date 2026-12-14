@@ -346,7 +346,10 @@ private:
 
   void setViewMode(luciole::ViewMode mode) override;
   void showViewMode(luciole::ViewMode mode) override;
+  bool folderViewEnabled() const override;
   std::optional<luciole::ViewMode> folderViewModeFor(const luciole::Location& folder) const override;
+  bool folderShowThumbnailsFor(const luciole::Location& folder) const override;
+  void setFolderShowThumbnails(const luciole::Location& folder, bool show) override;
   void applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) override;
   void applyViewMode();
   void applyRegularListGeometry();

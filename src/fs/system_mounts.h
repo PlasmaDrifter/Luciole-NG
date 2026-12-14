@@ -106,6 +106,8 @@ namespace luciole {
 
   // Native systemd configuration is published by SystemMountMonitor. Readers never access a target directory.
   void publishNativeMounts(std::vector<MountConfiguration> configuration);
+  // Pre-warms systemd mount discovery in the background so the first local folder open doesn't wait on D-Bus.
+  void warmSystemMounts();
   std::vector<MountConfiguration> knownNativeMounts();
   std::vector<MountConfiguration> configuredSystemMounts();
 
