@@ -59,29 +59,41 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 - **Places and portals:** Shared bookmarks, mounted drives, LUKS unlock prompts, optional folder trees, and `xdg-desktop-portal` Open/Save dialogs.
 - **Network locations and customization:** SFTP, SMB, WebDAV, Open With, terminal actions, live-reloaded TOML configuration, icon themes, and custom colors.
 
-## Build and Run from Source
+## Install and Build
 
-Clone this repository and build with `just` / Meson:
+You only need **one** of the options below depending on whether you want to install the app or work on the source code.
+
+### Option 1: Install for Desktop Use (Recommended)
+
+Clone the repository and run `./install.sh`. This builds the optimized release version, installs `luciole` to `~/.local/bin/luciole`, installs the application icon, and creates the desktop menu entries:
 
 ```sh
 git clone https://github.com/PlasmaDrifter/Luciole-NG.git
 cd Luciole-NG
-just build debug
-just test debug
-just run debug
-```
-
-For release builds or local desktop installation (`~/.local/bin/luciole` and `.desktop` entries):
-
-```sh
 ./install.sh
 ```
 
-Or build manually in release mode:
+Afterwards, launch **Luciole-NG** from your application menu or run `luciole`.
+
+### Option 2: Build and Run Without Installing
+
+If you want to run an optimized build directly from the project folder without installing it to your app menu (uses the `just` command runner):
 
 ```sh
+git clone https://github.com/PlasmaDrifter/Luciole-NG.git
+cd Luciole-NG
 just build release
 ./build-release/luciole
+```
+
+### Option 3: Development and Testing
+
+If you are editing the code and want debug symbols or to run the automated test suite:
+
+```sh
+just build debug
+just test debug
+just run debug
 ```
 
 See the [building guide](docs/user/building.md) and [configuration guide](docs/user/configuration.md) for dependencies and TOML options.
