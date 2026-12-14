@@ -29,6 +29,7 @@ public:
   std::function<std::uint32_t()> modifiers;
   std::function<bool()> keyboardFocus;
   std::function<bool(const luciole::Location&)> cut;
+  std::function<std::optional<bool>(const luciole::Location&)> folderThumbnailOverride;
   std::function<void(std::size_t)> focus;
   std::function<void(luciole::EntryId)> activate;
   std::function<void(std::optional<luciole::EntryId>, float, float)> context;

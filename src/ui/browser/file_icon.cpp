@@ -191,6 +191,14 @@ void luciole::FileIcon::setThumbnailsEnabled(bool enabled) {
     markLayoutDirty();
   }
 }
+void luciole::FileIcon::setFolderThumbnailOverride(std::optional<bool> enabled) {
+  if (m_folderThumbnailOverride != enabled) {
+    m_folderThumbnailOverride = enabled;
+    m_thumbnail.reset();
+    m_thumbnailPixels = 0;
+    markLayoutDirty();
+  }
+}
 void luciole::FileIcon::setThumbnailVisible(bool visible) {
   if (m_thumbnailVisible != visible) {
     m_thumbnailVisible = visible;
@@ -429,6 +437,7 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
       && m_thumbnailSource->modifiedSeconds
       && m_previewHeight <= 0.0F
       && m_size >= 32.0F;
+  const bool requestFolder = isFolder && (!m_folderThumbnailOverride || *m_folderThumbnailOverride);
   if (m_thumbnails && m_metadataPending) {
     // Retain only an existing live cache lease. Policy changes, explicit eviction and confirmed source changes
     // still retire it, and no new decode uses the previous facts while the listing is pending.
@@ -436,9 +445,11 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
       m_thumbnail.reset();
       m_thumbnailPixels = 0;
     }
-  } else if (m_thumbnails && m_thumbnailsEnabled && (isRegular || isFolder)) {
+  } else if (m_thumbnails && m_thumbnailsEnabled && (isRegular || requestFolder)) {
     if (pixels != m_thumbnailPixels || !m_thumbnails->touch(m_thumbnail, m_thumbnailVisible)) {
-      m_thumbnail = m_thumbnails->request(*m_thumbnailSource, pixels, m_thumbnailVisible);
+      m_thumbnail = m_thumbnails->request(
+          *m_thumbnailSource, pixels, m_thumbnailVisible, ThumbnailPurpose::Thumbnail, m_folderThumbnailOverride
+      );
       m_thumbnailPixels = pixels;
     }
   } else if (m_thumbnail) {

@@ -1561,7 +1561,9 @@ namespace {
     };
 
     luciole::ThumbnailService thumbnails;
-    auto collage = thumbnails.request(folderEntry(folder), 96);
+    // Global folderThumbnails defaults to false, but per-folder override enables it.
+    TEST_CHECK(thumbnails.request(folderEntry(folder), 96) == nullptr);
+    auto collage = thumbnails.request(folderEntry(folder), 96, true, luciole::ThumbnailPurpose::Thumbnail, true);
     TEST_CHECK(collage != nullptr);
     pump.until([&] { return collage->ready; });
     TEST_CHECK(collage->pixels && collage->pixels->width > 0 && collage->pixels->height > 0);
@@ -1569,6 +1571,7 @@ namespace {
     TEST_CHECK(!collage->hasTransparency);
     TEST_CHECK(!thumbnails.prepared(folderEntry(folder)));
 
+    thumbnails.setOptions({.folderThumbnails = true});
     auto empty = thumbnails.request(folderEntry(emptyFolder), 96);
     TEST_CHECK(empty != nullptr);
     pump.until([&] { return empty->ready; });

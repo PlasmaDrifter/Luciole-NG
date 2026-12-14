@@ -21,6 +21,7 @@ namespace luciole {
     void setEmblems(bool link, bool readOnly);
     void setVideoExtensionBadge(bool enabled);
     void setThumbnailsEnabled(bool enabled);
+    void setFolderThumbnailOverride(std::optional<bool> enabled);
     void setThumbnailVisible(bool visible);
     void releaseFile(Renderer& renderer);
     ~FileIcon() override;
@@ -52,6 +53,7 @@ namespace luciole {
     int m_thumbnailPixels = 0;
     bool m_metadataPending = false;
     bool m_thumbnailsEnabled = true;
+    std::optional<bool> m_folderThumbnailOverride;
     bool m_thumbnailVisible = true;
     float m_size;
     float m_previewHeight = 0;

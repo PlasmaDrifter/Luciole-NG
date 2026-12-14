@@ -532,11 +532,13 @@ void MenuController::showFolderViewMenu(const luciole::Location& target) {
   };
   constexpr int kSubtreeOffset = 100;
   constexpr int kShowThumbnailsId = 200;
+  constexpr int kFolderThumbnailsId = 201;
   const auto current = m_page.browser().model().snapshot().location;
   const auto active = m_page.folderViewModeFor(target).or_else([&] -> std::optional<luciole::ViewMode> {
     return current && *current == target ? std::optional(m_page.viewMode()) : std::nullopt;
   });
   const bool showThumbnails = m_page.folderShowThumbnailsFor(target);
+  const bool folderThumbnails = m_page.folderThumbnailsFor(target);
   std::vector<ContextMenuControlEntry> entries;
   entries.push_back({.label = i18n::tr("actions.menu.this-folder"), .header = true});
   for (std::size_t i = 0; i < options.size(); ++i) {
@@ -555,6 +557,12 @@ void MenuController::showFolderViewMenu(const luciole::Location& target) {
          .toggleState = showThumbnails ? 1 : 0,
          .glyph = "photo"}
     );
+    entries.push_back(
+        {.id = kFolderThumbnailsId,
+         .label = i18n::tr("actions.menu.folder-thumbnails"),
+         .toggleState = folderThumbnails ? 1 : 0,
+         .glyph = "folder"}
+    );
   }
   entries.push_back({.label = "", .separator = true});
   entries.push_back({.label = i18n::tr("actions.menu.folder-and-subfolders"), .header = true});
@@ -567,9 +575,13 @@ void MenuController::showFolderViewMenu(const luciole::Location& target) {
   }
   m_submenus.show(
       std::move(entries),
-      [this, target, options, showThumbnails](int id) {
+      [this, target, options, showThumbnails, folderThumbnails](int id) {
         if (id == kShowThumbnailsId) {
           m_page.setFolderShowThumbnails(target, !showThumbnails);
+          return;
+        }
+        if (id == kFolderThumbnailsId) {
+          m_page.setFolderThumbnails(target, !folderThumbnails, false);
           return;
         }
         const bool recursive = id >= kSubtreeOffset;

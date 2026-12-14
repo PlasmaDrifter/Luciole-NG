@@ -190,6 +190,8 @@ public:
   virtual std::optional<luciole::ViewMode> folderViewModeFor(const luciole::Location& folder) const = 0;
   virtual bool folderShowThumbnailsFor(const luciole::Location& folder) const = 0;
   virtual void setFolderShowThumbnails(const luciole::Location& folder, bool show) = 0;
+  virtual bool folderThumbnailsFor(const luciole::Location& folder) const = 0;
+  virtual void setFolderThumbnails(const luciole::Location& folder, bool show, bool recursive = false) = 0;
   virtual void applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) = 0;
   // The visible order changed: show the beginning of the new order.
   virtual void sortChanged() = 0;

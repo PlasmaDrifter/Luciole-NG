@@ -4,10 +4,29 @@
 #include "browser/browser_controller.h"
 #include "browser/folder_views.h"
 #include "browser/miller_columns.h"
+#include "config/settings.h"
 #include "fs/background_job.h"
 #include "i18n/i18n.h"
 
 #include <filesystem>
+
+namespace {
+  std::vector<luciole::Location> collectSubtreeLocations(const luciole::Location& folder, const std::filesystem::path& root) {
+    std::vector<luciole::Location> locations;
+    locations.push_back(folder);
+    std::error_code ec;
+    for (std::filesystem::recursive_directory_iterator
+             it(root, std::filesystem::directory_options::skip_permission_denied, ec),
+             end;
+         !ec && it != end; it.increment(ec)) {
+      std::error_code entryEc;
+      if (it->is_directory(entryEc) && !entryEc) {
+        locations.push_back(luciole::Location::fromPath(it->path().native()));
+      }
+    }
+    return locations;
+  }
+} // namespace
 
 FolderViewController::FolderViewController(
     PageContext& page, luciole::FolderViewService* views, luciole::BrowserController& browser,
@@ -51,6 +70,44 @@ void FolderViewController::setShowThumbnails(const luciole::Location& folder, bo
   m_views->setShowThumbnails(folder, show);
 }
 
+std::optional<bool> FolderViewController::folderThumbnailOverrideFor(const luciole::Location& folder) const {
+  return enabled() ? m_views->lookupFolderThumbnail(folder) : std::nullopt;
+}
+
+bool FolderViewController::folderThumbnailsFor(const luciole::Location& folder) const {
+  return folderThumbnailOverrideFor(folder).value_or(m_page.settings().thumbnails.folderThumbnails);
+}
+
+void FolderViewController::setFolderThumbnails(const luciole::Location& folder, bool show, bool recursive) {
+  if (!enabled()) {
+    m_page.actionError(i18n::tr("actions.view.per-folder-off"));
+    return;
+  }
+  if (!recursive || !folder.nativePath()) {
+    m_views->setFolderThumbnails(folder, show);
+    if (recursive) {
+      m_page.setActionMessage(i18n::trp("actions.view.applied-subtree", 1L));
+    }
+    return;
+  }
+  const std::filesystem::path root(*folder.nativePath());
+  const std::weak_ptr<int> lifetime = m_lifetime;
+  luciole::runJob<std::vector<luciole::Location>>(
+      [folder, root] { return collectSubtreeLocations(folder, root); },
+      [this, lifetime, show](luciole::JobResult<std::vector<luciole::Location>> result) {
+        if (lifetime.expired()) {
+          return;
+        }
+        if (!result) {
+          m_page.actionError(result.error().message);
+          return;
+        }
+        m_views->setFolderThumbnailsBatch(*result, show);
+        m_page.setActionMessage(i18n::trp("actions.view.applied-subtree", static_cast<long>(result->size())));
+      }
+  );
+}
+
 void FolderViewController::applyModeToFolder(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
   if (mode == luciole::ViewMode::Miller) {
     return;
@@ -81,21 +138,7 @@ void FolderViewController::applyModeToFolder(const luciole::Location& folder, lu
   const std::filesystem::path root(*folder.nativePath());
   const std::weak_ptr<int> lifetime = m_lifetime;
   luciole::runJob<std::vector<luciole::Location>>(
-      [folder, root] {
-        std::vector<luciole::Location> locations;
-        locations.push_back(folder);
-        std::error_code ec;
-        for (std::filesystem::recursive_directory_iterator
-                 it(root, std::filesystem::directory_options::skip_permission_denied, ec),
-                 end;
-             !ec && it != end; it.increment(ec)) {
-          std::error_code entryEc;
-          if (it->is_directory(entryEc) && !entryEc) {
-            locations.push_back(luciole::Location::fromPath(it->path().native()));
-          }
-        }
-        return locations;
-      },
+      [folder, root] { return collectSubtreeLocations(folder, root); },
       [this, lifetime, folder, mode](luciole::JobResult<std::vector<luciole::Location>> result) {
         if (lifetime.expired()) {
           return;

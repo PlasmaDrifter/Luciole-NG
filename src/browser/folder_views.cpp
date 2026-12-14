@@ -164,6 +164,30 @@ std::optional<luciole::FolderView> luciole::FolderViewService::lookup(const Loca
   return found != m_state->entries.end() ? found->view : FolderView{};
 }
 
+std::optional<bool> luciole::FolderViewService::lookupFolderThumbnail(const Location& location) const {
+  if (!m_state->enabled) {
+    return std::nullopt;
+  }
+  const auto& uri = location.uri();
+  std::optional<bool> best;
+  std::size_t bestLen = 0;
+  for (const auto& entry : m_state->entries) {
+    if (!entry.view.folderThumbnails) {
+      continue;
+    }
+    if (entry.uri == uri) {
+      return entry.view.folderThumbnails;
+    }
+    const std::size_t len = entry.uri.size();
+    if (len > bestLen && len < uri.size() && uri.starts_with(entry.uri)
+        && (entry.uri.back() == '/' || uri[len] == '/')) {
+      bestLen = len;
+      best = entry.view.folderThumbnails;
+    }
+  }
+  return best;
+}
+
 void luciole::FolderViewService::setSort(const Location& location, SortOptions sort) {
   m_state->edit(location, [&](FolderView& view) { view.sort = sort; });
 }
@@ -186,6 +210,14 @@ void luciole::FolderViewService::setListIconSize(const Location& location, int s
 
 void luciole::FolderViewService::setShowThumbnails(const Location& location, bool show) {
   m_state->edit(location, [&](FolderView& view) { view.showThumbnails = show; });
+}
+
+void luciole::FolderViewService::setFolderThumbnails(const Location& location, bool show) {
+  m_state->edit(location, [&](FolderView& view) { view.folderThumbnails = show; });
+}
+
+void luciole::FolderViewService::setFolderThumbnailsBatch(std::span<const Location> locations, bool show) {
+  m_state->editMany(locations, [&](FolderView& view) { view.folderThumbnails = show; });
 }
 
 void luciole::FolderViewService::reset(const Location& location) {

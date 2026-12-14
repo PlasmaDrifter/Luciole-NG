@@ -51,6 +51,9 @@ namespace luciole {
       m_readOnly = readOnly;
     }
     void setThumbnailsEnabled(bool enabled) { m_thumbnailsEnabled = enabled; }
+    void setFolderThumbnailOverride(std::function<std::optional<bool>(const Location&)> lookup) {
+      m_folderThumbnailOverride = std::move(lookup);
+    }
     void setGridIconSize(float size) { m_gridIconSize = size; }
     // List, Compact, and Columns rows; 0 keeps the view's default size.
     void setRowIconSize(int size) { m_rowIconSize = size; }
@@ -95,6 +98,7 @@ namespace luciole {
     std::function<void(std::optional<EntryId>, float, float)> m_context;
     std::function<void(const std::vector<EntryId>&)> m_drag;
     std::function<void()> m_cancelDrag;
+    std::function<std::optional<bool>(const Location&)> m_folderThumbnailOverride;
     BrowsePresentation m_presentation;
     std::optional<bool> m_readOnly;
     bool m_folderSizes = false;

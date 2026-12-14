@@ -333,7 +333,7 @@ struct luciole::ThumbnailService::State : std::enable_shared_from_this<State> {
     std::chrono::steady_clock::time_point seen;
     int side = 128;
     ThumbnailPurpose purpose = ThumbnailPurpose::Thumbnail;
-    bool visible = false, failed = false;
+    bool visible = false, failed = false, forceFolderThumbnail = false;
     Stage stage = Stage::ProbeQueued;
     std::chrono::steady_clock::time_point retry;
   };
@@ -676,6 +676,9 @@ struct luciole::ThumbnailService::State : std::enable_shared_from_this<State> {
     if (item.purpose == ThumbnailPurpose::Preview) {
       requestOptions.policy = ThumbnailPolicy::All;
     }
+    if (item.forceFolderThumbnail) {
+      requestOptions.folderThumbnails = true;
+    }
     g_task_set_task_data(
         task.get(),
         new Request{
@@ -754,8 +757,10 @@ luciole::ThumbnailService::~ThumbnailService() {
   m_state->changed = {};
   m_state->retire();
 }
-std::shared_ptr<const luciole::FileIconImage>
-luciole::ThumbnailService::request(const DirectoryEntry& source, int pixels, bool visible, ThumbnailPurpose purpose) {
+std::shared_ptr<const luciole::FileIconImage> luciole::ThumbnailService::request(
+    const DirectoryEntry& source, int pixels, bool visible, ThumbnailPurpose purpose,
+    std::optional<bool> folderThumbnailOverride
+) {
   auto& state = *m_state;
   const auto& mime = source.contentType;
   const auto location = source.location();
@@ -763,7 +768,8 @@ luciole::ThumbnailService::request(const DirectoryEntry& source, int pixels, boo
   const bool regularThumb = source.type == luciole::FileType::Regular
       && mime
       && (!state.thumbnailers || hasBuiltinProvider(*mime) || state.thumbnailers->contains(*mime));
-  const bool folderThumb = state.options.folderThumbnails
+  const bool allowFolderThumb = folderThumbnailOverride.value_or(state.options.folderThumbnails);
+  const bool folderThumb = allowFolderThumb
       && purpose == ThumbnailPurpose::Thumbnail
       && source.type == luciole::FileType::Directory
       && location.nativePath().has_value();
@@ -796,6 +802,7 @@ luciole::ThumbnailService::request(const DirectoryEntry& source, int pixels, boo
     item.bytes = bytes;
     item.side = side;
     item.purpose = purpose;
+    item.forceFolderThumbnail = folderThumb;
     found = state.cache.emplace(key, std::move(item)).first;
     state.leases.emplace(found->second.image.get(), &found->second);
     state.armSweep();

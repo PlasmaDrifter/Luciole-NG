@@ -38,7 +38,7 @@ namespace {
       unknownKeys(
           *table, key + ".",
           {"uri", "sort_by", "sort_descending", "directories_first", "hidden_last", "group_by", "view_mode",
-           "grid_icon_size", "list_icon_size", "show_thumbnails"},
+           "grid_icon_size", "list_icon_size", "show_thumbnails", "folder_thumbnails"},
           "unknown folder view field"
       );
       const auto before = issues.size();
@@ -119,6 +119,13 @@ namespace {
           result.view.showThumbnails = field->as_boolean()->get();
         }
       }
+      if (const auto* field = table->get("folder_thumbnails")) {
+        if (!field->is_boolean()) {
+          issue(*field, key + ".folder_thumbnails", "expected a boolean");
+        } else {
+          result.view.folderThumbnails = field->as_boolean()->get();
+        }
+      }
       if (issues.size() != before || result.view.empty()) {
         return std::nullopt;
       }
@@ -148,6 +155,9 @@ namespace {
       }
       if (view.showThumbnails) {
         row.insert("show_thumbnails", *view.showThumbnails);
+      }
+      if (view.folderThumbnails) {
+        row.insert("folder_thumbnails", *view.folderThumbnails);
       }
       folders.push_back(std::move(row));
     }

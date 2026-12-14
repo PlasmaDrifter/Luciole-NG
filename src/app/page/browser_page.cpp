@@ -2753,6 +2753,14 @@ void BrowserPage::setFolderShowThumbnails(const luciole::Location& folder, bool 
   m_folderView.setShowThumbnails(folder, show);
 }
 
+bool BrowserPage::folderThumbnailsFor(const luciole::Location& folder) const {
+  return m_folderView.folderThumbnailsFor(folder);
+}
+
+void BrowserPage::setFolderThumbnails(const luciole::Location& folder, bool show, bool recursive) {
+  m_folderView.setFolderThumbnails(folder, show, recursive);
+}
+
 void BrowserPage::applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
   m_folderView.applyModeToFolder(folder, mode, recursive);
 }
@@ -3010,7 +3018,13 @@ void BrowserPage::syncBrowser() {
   forEachRegularAdapter([this, &snapshot, thumbnailsEnabled](luciole::FileViewAdapter& adapter) {
     adapter.setPresentation(m_savedSettings.presentation, snapshot.metadata.filesystem.readOnly);
     adapter.setThumbnailsEnabled(thumbnailsEnabled);
+    adapter.setFolderThumbnailOverride([this](const luciole::Location& loc) {
+      return m_folderView.folderThumbnailOverrideFor(loc);
+    });
   });
+  if (m_regularList != nullptr) {
+    m_regularList->notifyDataChanged();
+  }
   applyRegularListGeometry();
   const auto& sort = model.sort();
   m_detailsHeader.sync(sort);
@@ -3195,6 +3209,9 @@ void BrowserPage::prepareFrame(bool, bool layout) {
     m_millerView->activationMode = m_activationMode;
     m_millerView->presentation = m_savedSettings.presentation;
     m_millerView->iconSize = m_millerIconSize;
+    m_millerView->folderThumbnailOverride = [this](const luciole::Location& loc) {
+      return m_folderView.folderThumbnailOverrideFor(loc);
+    };
     m_millerView->synchronize();
     if (auto* grid = m_millerView->focusedView()) {
       m_list = grid;

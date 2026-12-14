@@ -277,7 +277,8 @@ namespace luciole {
     std::optional<int> gridIconSize;
     std::optional<int> listIconSize;
     std::optional<bool> showThumbnails;
-    bool empty() const { return !sort && !mode && !gridIconSize && !listIconSize && !showThumbnails; }
+    std::optional<bool> folderThumbnails;
+    bool empty() const { return !sort && !mode && !gridIconSize && !listIconSize && !showThumbnails && !folderThumbnails; }
     bool operator==(const FolderView&) const = default;
   };
 

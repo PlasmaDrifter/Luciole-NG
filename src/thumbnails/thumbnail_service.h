@@ -27,7 +27,8 @@ namespace luciole {
     // decoder ahead of thumbnails.
     std::shared_ptr<const FileIconImage> request(
         const DirectoryEntry& source, int pixels, bool visible = true,
-        ThumbnailPurpose purpose = ThumbnailPurpose::Thumbnail
+        ThumbnailPurpose purpose = ThumbnailPurpose::Thumbnail,
+        std::optional<bool> folderThumbnailOverride = std::nullopt
     );
     static int pixelSizeClass(int pixels, ThumbnailPurpose purpose);
     // The largest ready image of `source` at any size and purpose.

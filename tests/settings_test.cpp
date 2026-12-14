@@ -1615,7 +1615,7 @@ namespace {
     TEST_CHECK(config.saveOverrides(folderReset) == luciole::AtomicWriteState::Durable);
     TEST_CHECK(
         config.reload()
-        && config.settings().browser.thumbnails.folderThumbnails
+        && !config.settings().browser.thumbnails.folderThumbnails
         && !config.settings().browser.thumbnails.videoFilmstrip
     );
   }
@@ -1627,7 +1627,7 @@ namespace {
     TEST_CHECK(loaded.has_value());
     TEST_CHECK(loaded->browser.rememberFolderViews);
     TEST_CHECK(!loaded->browser.useSSD);
-    TEST_CHECK(loaded->browser.thumbnails.folderThumbnails);
+    TEST_CHECK(!loaded->browser.thumbnails.folderThumbnails);
     TEST_CHECK(!loaded->browser.thumbnails.videoFilmstrip);
     TEST_CHECK(loaded->browser.alignTabsToLocation);
     TEST_CHECK(loaded->browser.showTrash);

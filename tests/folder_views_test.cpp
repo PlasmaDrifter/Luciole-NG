@@ -82,14 +82,16 @@ namespace {
               .mode = std::nullopt,
               .gridIconSize = 128,
               .listIconSize = std::nullopt,
-              .showThumbnails = std::nullopt}},
+              .showThumbnails = std::nullopt,
+              .folderThumbnails = std::nullopt}},
         {.uri = "file:///home/user/Pictures",
          .view =
              {.sort = std::nullopt,
               .mode = ViewMode::Grid,
               .gridIconSize = std::nullopt,
               .listIconSize = 48,
-              .showThumbnails = false}},
+              .showThumbnails = false,
+              .folderThumbnails = true}},
         {.uri = "file:///home/user/Empty", .view = {}},
     };
     TEST_CHECK(store.save(entries) != luciole::AtomicWriteState::NotCommitted);
@@ -138,7 +140,8 @@ namespace {
             .mode = ViewMode::List,
             .gridIconSize = std::nullopt,
             .listIconSize = std::nullopt,
-            .showThumbnails = std::nullopt
+            .showThumbnails = std::nullopt,
+            .folderThumbnails = std::nullopt
         })
     );
 
@@ -161,7 +164,8 @@ namespace {
                     .mode = ViewMode::Grid,
                     .gridIconSize = std::nullopt,
                     .listIconSize = std::nullopt,
-                    .showThumbnails = std::nullopt}}
+                    .showThumbnails = std::nullopt,
+                    .folderThumbnails = std::nullopt}}
       );
     }
     TEST_CHECK(store.save(entries) != luciole::AtomicWriteState::NotCommitted);
@@ -177,7 +181,8 @@ namespace {
                   .mode = ViewMode::List,
                   .gridIconSize = std::nullopt,
                   .listIconSize = std::nullopt,
-                  .showThumbnails = std::nullopt}}
+                  .showThumbnails = std::nullopt,
+                  .folderThumbnails = std::nullopt}}
     );
     TEST_CHECK(store.save(more) != luciole::AtomicWriteState::NotCommitted);
     FolderViewStore reloaded(fixture.state());
@@ -263,7 +268,8 @@ namespace {
             .mode = ViewMode::Grid,
             .gridIconSize = 160,
             .listIconSize = 48,
-            .showThumbnails = std::nullopt
+            .showThumbnails = std::nullopt,
+            .folderThumbnails = std::nullopt
         })
     );
     TEST_CHECK(reloaded.lookup(documents) == FolderView{});
