@@ -285,6 +285,20 @@ namespace {
         && reloaded.lookup(documents)->mode == ViewMode::Compact
     );
     pump.until([&] { return !reloaded.busy(); });
+
+    const auto child = Location::fromPath((fixture.path / "downloads" / "sub").native());
+    const auto sibling = Location::fromPath((fixture.path / "downloads2").native());
+    TEST_CHECK(!reloaded.lookupFolderThumbnail(downloads).has_value());
+    TEST_CHECK(!reloaded.lookupFolderThumbnail(child).has_value());
+    reloaded.setFolderThumbnails(downloads, true);
+    TEST_CHECK(reloaded.lookupFolderThumbnail(downloads) == std::optional(true));
+    TEST_CHECK(reloaded.lookupFolderThumbnail(child) == std::optional(true));
+    TEST_CHECK(!reloaded.lookupFolderThumbnail(sibling).has_value());
+    reloaded.setFolderThumbnails(child, false);
+    TEST_CHECK(reloaded.lookupFolderThumbnail(child) == std::optional(false));
+    reloaded.reset(child);
+    TEST_CHECK(reloaded.lookupFolderThumbnail(child) == std::optional(true));
+    pump.until([&] { return !reloaded.busy(); });
   }
 } // namespace
 

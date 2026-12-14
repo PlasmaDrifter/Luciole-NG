@@ -73,6 +73,11 @@ VirtualGridView* MillerView::view(std::size_t index) const {
   return found == m_views.end() ? nullptr : found->second.grid;
 }
 VirtualGridView* MillerView::focusedView() const { return view(m_columns.focused()); }
+void MillerView::notifyDataChanged() {
+  for (auto& [_, columnView] : m_views) {
+    columnView.grid->notifyDataChanged();
+  }
+}
 void MillerView::setRenamingEntry(std::optional<luciole::EntryId> entry) {
   if (m_renamingEntry == entry) {
     return;

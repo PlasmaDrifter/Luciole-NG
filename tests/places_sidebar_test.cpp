@@ -566,18 +566,6 @@ namespace {
     sidebar.setShowTrash(true);
     sidebar.setShowNetwork(true);
 
-    // Coloring a bookmark replaces the built-in button glyph without creating a fallback missing-glyph icon.
-    TEST_CHECK(!pins.bookmarks().empty() && pins.bookmarks().front().label == "Home");
-    TEST_CHECK(pins.setIconColor(pins.bookmarks().front(), "#e05a4f"));
-    waitPins(pins);
-    sidebar.invalidate();
-    sidebarLabels(sidebar);
-    const auto* homeButton = findButtonByLabel(sidebar, "Home");
-    TEST_CHECK(homeButton != nullptr && homeButton->glyph() == nullptr && countVisibleGlyphs(*homeButton) == 1);
-    TEST_CHECK(pins.setIconColor(pins.bookmarks().front(), {}));
-    waitPins(pins);
-    sidebar.invalidate();
-
     // No-op drive-changed does not trigger a rebuild; changing drive capability moves the row into Removable.
     currentVolumes.push_back(usbDrive.get());
     g_signal_emit_by_name(activeMonitor, "volume-added", usbDrive.get());
@@ -765,6 +753,29 @@ namespace {
     g_signal_emit_by_name(activeMonitor, "volume-added", isoCopyA.get());
     TEST_CHECK(drives.find("volume:/dev/loop2") != nullptr && drives.find("volume:/dev/loop3") != nullptr);
   }
+
+  void testBookmarkIconColor(const Fixture& fixture) {
+    currentVolumes.clear();
+    currentMounts.clear();
+    luciole::PinService pins(fixture.root / "state.toml", fixture.root / "bookmarks", {});
+    pins.reload();
+    waitPins(pins);
+    luciole::DriveMonitor drives;
+    drives.start();
+    luciole::PlacesSidebar sidebar(pins, drives);
+
+    // Coloring a bookmark replaces the built-in button glyph without creating a fallback missing-glyph icon.
+    TEST_CHECK(!pins.bookmarks().empty() && pins.bookmarks().front().label == "Home");
+    TEST_CHECK(pins.setIconColor(pins.bookmarks().front(), "#e05a4f"));
+    waitPins(pins);
+    sidebar.invalidate();
+    sidebarLabels(sidebar);
+    const auto* homeButton = findButtonByLabel(sidebar, "Home");
+    TEST_CHECK(homeButton != nullptr && homeButton->glyph() == nullptr && countVisibleGlyphs(*homeButton) == 1);
+    TEST_CHECK(pins.setIconColor(pins.bookmarks().front(), {}));
+    waitPins(pins);
+    sidebar.invalidate();
+  }
 } // namespace
 
 int main() {
@@ -777,6 +788,7 @@ int main() {
     const Fixture fixture;
     testMergeRemovableMounts();
     testSectionsHotplugAndTree(fixture);
+    testBookmarkIconColor(fixture);
     std::println("PlacesSidebar sections tests passed");
   } catch (const std::exception& error) {
     std::println(stderr, "PlacesSidebar sections test failed: {}", error.what());

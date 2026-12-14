@@ -78,34 +78,12 @@ bool FolderViewController::folderThumbnailsFor(const luciole::Location& folder) 
   return folderThumbnailOverrideFor(folder).value_or(m_page.settings().thumbnails.folderThumbnails);
 }
 
-void FolderViewController::setFolderThumbnails(const luciole::Location& folder, bool show, bool recursive) {
+void FolderViewController::setFolderThumbnails(const luciole::Location& folder, bool show) {
   if (!enabled()) {
     m_page.actionError(i18n::tr("actions.view.per-folder-off"));
     return;
   }
-  if (!recursive || !folder.nativePath()) {
-    m_views->setFolderThumbnails(folder, show);
-    if (recursive) {
-      m_page.setActionMessage(i18n::trp("actions.view.applied-subtree", 1L));
-    }
-    return;
-  }
-  const std::filesystem::path root(*folder.nativePath());
-  const std::weak_ptr<int> lifetime = m_lifetime;
-  luciole::runJob<std::vector<luciole::Location>>(
-      [folder, root] { return collectSubtreeLocations(folder, root); },
-      [this, lifetime, show](luciole::JobResult<std::vector<luciole::Location>> result) {
-        if (lifetime.expired()) {
-          return;
-        }
-        if (!result) {
-          m_page.actionError(result.error().message);
-          return;
-        }
-        m_views->setFolderThumbnailsBatch(*result, show);
-        m_page.setActionMessage(i18n::trp("actions.view.applied-subtree", static_cast<long>(result->size())));
-      }
-  );
+  m_views->setFolderThumbnails(folder, show);
 }
 
 void FolderViewController::applyModeToFolder(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
@@ -221,5 +199,6 @@ void FolderViewController::apply() {
   if (!m_miller.enabled()) {
     m_page.showViewMode(m_page.browser().viewport().mode);
   }
+  m_page.refreshFileTiles();
   m_page.requestSync();
 }

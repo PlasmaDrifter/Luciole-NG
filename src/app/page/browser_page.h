@@ -238,6 +238,9 @@ private:
   void togglePreview();
   // Shared popup setup after closePopup(): `scene` goes on a new child surface configured by `config`;
   // `content` is what ActivePopup::root() returns. Menus pass their root as both.
+  void preparePopup(
+      std::unique_ptr<Flex> scene, Flex* content, ContextMenuControl* menu, PopupDismiss dismiss
+  );
   void openPopup(
       std::unique_ptr<Flex> scene, Flex* content, ContextMenuControl* menu, PopupSurfaceConfig config,
       PopupDismiss dismiss
@@ -307,6 +310,7 @@ private:
   Node& upButton() override;
   bool toolbarItemShown(luciole::ToolbarItem item) const override;
   void requestSync() override;
+  void refreshFileTiles() override;
   float pointerX() const override;
   float pointerY() const override;
   VirtualGridView* fileList() override;
@@ -351,7 +355,7 @@ private:
   bool folderShowThumbnailsFor(const luciole::Location& folder) const override;
   void setFolderShowThumbnails(const luciole::Location& folder, bool show) override;
   bool folderThumbnailsFor(const luciole::Location& folder) const override;
-  void setFolderThumbnails(const luciole::Location& folder, bool show, bool recursive = false) override;
+  void setFolderThumbnails(const luciole::Location& folder, bool show) override;
   void applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) override;
   void applyViewMode();
   void applyRegularListGeometry();

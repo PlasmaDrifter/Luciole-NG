@@ -16,6 +16,8 @@ struct luciole::FolderViewService::State : std::enable_shared_from_this<State> {
   explicit State(std::filesystem::path path) : store(std::move(path)) {}
   FolderViewStore store; // Accessed only by the one running job.
   std::vector<FolderViewEntry> entries;
+  // Compact index of entries with explicit folder_thumbnails overrides for fast per-tile ancestor lookup.
+  std::vector<std::pair<std::string, bool>> folderThumbnailOverrides;
   // Folders edited before the first load finished; their in-memory settings win over the loaded ones.
   std::unordered_set<std::string> early;
   std::function<void()> changed;
@@ -24,6 +26,15 @@ struct luciole::FolderViewService::State : std::enable_shared_from_this<State> {
   bool loaded = false;
   bool active = false;
   bool dirty = false;
+
+  void rebuildFolderThumbnailOverrides() {
+    folderThumbnailOverrides.clear();
+    for (const auto& entry : entries) {
+      if (entry.view.folderThumbnails) {
+        folderThumbnailOverrides.emplace_back(entry.uri, *entry.view.folderThumbnails);
+      }
+    }
+  }
 
   void notify() const {
     if (changed) {
@@ -57,6 +68,7 @@ struct luciole::FolderViewService::State : std::enable_shared_from_this<State> {
               merged.push_back(std::move(entry));
             }
             owner->entries = std::move(merged);
+            owner->rebuildFolderThumbnailOverrides();
             owner->error = std::move(result->error);
           } else {
             owner->error = result.error().message;
@@ -131,6 +143,7 @@ struct luciole::FolderViewService::State : std::enable_shared_from_this<State> {
       next.push_back(std::move(entry));
     }
     entries = std::move(next);
+    rebuildFolderThumbnailOverrides();
     dirty = true;
     pump();
     notify();
@@ -165,24 +178,21 @@ std::optional<luciole::FolderView> luciole::FolderViewService::lookup(const Loca
 }
 
 std::optional<bool> luciole::FolderViewService::lookupFolderThumbnail(const Location& location) const {
-  if (!m_state->enabled) {
+  if (!m_state->enabled || m_state->folderThumbnailOverrides.empty()) {
     return std::nullopt;
   }
   const auto& uri = location.uri();
   std::optional<bool> best;
   std::size_t bestLen = 0;
-  for (const auto& entry : m_state->entries) {
-    if (!entry.view.folderThumbnails) {
-      continue;
+  for (const auto& [entryUri, enabled] : m_state->folderThumbnailOverrides) {
+    if (entryUri == uri) {
+      return enabled;
     }
-    if (entry.uri == uri) {
-      return entry.view.folderThumbnails;
-    }
-    const std::size_t len = entry.uri.size();
-    if (len > bestLen && len < uri.size() && uri.starts_with(entry.uri)
-        && (entry.uri.back() == '/' || uri[len] == '/')) {
+    const std::size_t len = entryUri.size();
+    if (len > bestLen && len < uri.size() && uri.starts_with(entryUri)
+        && (entryUri.back() == '/' || uri[len] == '/')) {
       bestLen = len;
-      best = entry.view.folderThumbnails;
+      best = enabled;
     }
   }
   return best;
@@ -214,10 +224,6 @@ void luciole::FolderViewService::setShowThumbnails(const Location& location, boo
 
 void luciole::FolderViewService::setFolderThumbnails(const Location& location, bool show) {
   m_state->edit(location, [&](FolderView& view) { view.folderThumbnails = show; });
-}
-
-void luciole::FolderViewService::setFolderThumbnailsBatch(std::span<const Location> locations, bool show) {
-  m_state->editMany(locations, [&](FolderView& view) { view.folderThumbnails = show; });
 }
 
 void luciole::FolderViewService::reset(const Location& location) {

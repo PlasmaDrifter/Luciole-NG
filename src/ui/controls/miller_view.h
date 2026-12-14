@@ -17,6 +17,7 @@ public:
   void loadVisible();
   void suspend();
   void revealFocused();
+  void notifyDataChanged();
   void setScrollLines(int lines);
   void scrollBy(float delta) { scroll(m_offset + delta); }
   bool resizing() const { return m_resizing.has_value(); }

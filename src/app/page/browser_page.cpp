@@ -206,6 +206,9 @@ BrowserPage::BrowserPage(
   });
   for (auto* adapter : {&m_listAdapter, &m_compactAdapter, &m_gridAdapter}) {
     adapter->setCutPredicate([this](const luciole::Location& location) { return m_clipboard.isCut(location); });
+    adapter->setFolderThumbnailOverride([this](const luciole::Location& location) {
+      return m_folderView.folderThumbnailOverrideFor(location);
+    });
     adapter->setActivationMode(m_activationMode);
     adapter->setActivateCallback([this](luciole::EntryId id) {
       auto request = actionRequest(false);
@@ -2284,6 +2287,15 @@ void BrowserPage::requestSync() {
   m_surface->requestUpdate();
 }
 
+void BrowserPage::refreshFileTiles() {
+  if (m_regularList != nullptr) {
+    m_regularList->notifyDataChanged();
+  }
+  if (m_millerView != nullptr) {
+    m_millerView->notifyDataChanged();
+  }
+}
+
 float BrowserPage::pointerX() const { return m_pointerX; }
 
 float BrowserPage::pointerY() const { return m_pointerY; }
@@ -2564,6 +2576,9 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
   }
   if (force || before.thumbnails != settings.thumbnails) {
     m_thumbnails.setOptions(settings.thumbnails);
+    refreshFileTiles();
+  } else if (before.presentation != settings.presentation) {
+    refreshFileTiles();
   }
   if (force || before.scrollLines != settings.scrollLines) {
     if (m_regularList != nullptr) {
@@ -2757,8 +2772,8 @@ bool BrowserPage::folderThumbnailsFor(const luciole::Location& folder) const {
   return m_folderView.folderThumbnailsFor(folder);
 }
 
-void BrowserPage::setFolderThumbnails(const luciole::Location& folder, bool show, bool recursive) {
-  m_folderView.setFolderThumbnails(folder, show, recursive);
+void BrowserPage::setFolderThumbnails(const luciole::Location& folder, bool show) {
+  m_folderView.setFolderThumbnails(folder, show);
 }
 
 void BrowserPage::applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
@@ -3018,13 +3033,7 @@ void BrowserPage::syncBrowser() {
   forEachRegularAdapter([this, &snapshot, thumbnailsEnabled](luciole::FileViewAdapter& adapter) {
     adapter.setPresentation(m_savedSettings.presentation, snapshot.metadata.filesystem.readOnly);
     adapter.setThumbnailsEnabled(thumbnailsEnabled);
-    adapter.setFolderThumbnailOverride([this](const luciole::Location& loc) {
-      return m_folderView.folderThumbnailOverrideFor(loc);
-    });
   });
-  if (m_regularList != nullptr) {
-    m_regularList->notifyDataChanged();
-  }
   applyRegularListGeometry();
   const auto& sort = model.sort();
   m_detailsHeader.sync(sort);
@@ -3209,9 +3218,6 @@ void BrowserPage::prepareFrame(bool, bool layout) {
     m_millerView->activationMode = m_activationMode;
     m_millerView->presentation = m_savedSettings.presentation;
     m_millerView->iconSize = m_millerIconSize;
-    m_millerView->folderThumbnailOverride = [this](const luciole::Location& loc) {
-      return m_folderView.folderThumbnailOverrideFor(loc);
-    };
     m_millerView->synchronize();
     if (auto* grid = m_millerView->focusedView()) {
       m_list = grid;
@@ -3735,6 +3741,9 @@ std::unique_ptr<Flex> BrowserPage::buildFilePane() {
   miller->modifiers = [this] { return m_connection.keyboardModifiers(); };
   miller->keyboardFocus = [this] { return showsFileCursor(); };
   miller->cut = [this](const luciole::Location& location) { return m_clipboard.isCut(location); };
+  miller->folderThumbnailOverride = [this](const luciole::Location& location) {
+    return m_folderView.folderThumbnailOverrideFor(location);
+  };
   miller->focus = [this](std::size_t index) { focusMiller(index); };
   miller->activate = [this](luciole::EntryId id) {
     auto request = actionRequest(false);
@@ -3997,7 +4006,7 @@ void BrowserPage::showDialog(std::unique_ptr<Flex> root, DialogWidth width, Popu
   UiPhaseScope phase(UiPhase::Layout);
   const auto chrome = dialogGeometry(*content);
   if (windowed) {
-    openWindowedDialog(std::move(root), content, chrome.contentWidth, chrome.contentHeight, "Settings");
+    openWindowedDialog(std::move(root), content, chrome.contentWidth, chrome.contentHeight, i18n::tr("common.settings"));
     if (!m_dialogWindow) {
       return;
     }
@@ -4119,17 +4128,23 @@ void BrowserPage::configureDialogSurface(Surface& surface) {
   });
 }
 
-void BrowserPage::openWindowedDialog(
-    std::unique_ptr<Flex> scene, Flex* content, std::uint32_t width, std::uint32_t height, std::string title
+void BrowserPage::preparePopup(
+    std::unique_ptr<Flex> scene, Flex* content, ContextMenuControl* menu, PopupDismiss dismiss
 ) {
   m_renameController.commitOrCancelInline();
   m_fileKeys.clearTypeahead();
   m_locationBar.clearCompletions();
   dispatcher().setTextInputContext(nullptr, nullptr);
-  m_menuController.setMenu(nullptr);
+  m_menuController.setMenu(menu);
   syncPolling();
-  m_popupDismiss = PopupDismiss::Explicit;
+  m_popupDismiss = dismiss;
   m_activePopup.open(std::move(scene), content);
+}
+
+void BrowserPage::openWindowedDialog(
+    std::unique_ptr<Flex> scene, Flex* content, std::uint32_t width, std::uint32_t height, std::string title
+) {
+  preparePopup(std::move(scene), content, nullptr, PopupDismiss::Explicit);
   m_dialogWindow = std::make_unique<ToplevelSurface>(m_connection);
   configureDialogSurface(*m_dialogWindow);
   m_dialogWindow->setClosedCallback([this] { dismissPopup(); });
@@ -4159,14 +4174,7 @@ void BrowserPage::openPopup(
     std::unique_ptr<Flex> scene, Flex* content, ContextMenuControl* menu, PopupSurfaceConfig config,
     PopupDismiss dismiss
 ) {
-  m_renameController.commitOrCancelInline();
-  m_fileKeys.clearTypeahead();
-  m_locationBar.clearCompletions();
-  dispatcher().setTextInputContext(nullptr, nullptr);
-  m_menuController.setMenu(menu);
-  syncPolling();
-  m_popupDismiss = dismiss;
-  m_activePopup.open(std::move(scene), content);
+  preparePopup(std::move(scene), content, menu, dismiss);
   m_popupSurface = std::make_unique<PopupSurface>(m_connection);
   configureDialogSurface(*m_popupSurface);
   m_popupSurface->setDismissedCallback([this] { dismissPopup(); });

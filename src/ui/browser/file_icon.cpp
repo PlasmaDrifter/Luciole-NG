@@ -212,6 +212,7 @@ void luciole::FileIcon::setThumbnailVisible(bool visible) {
 }
 void luciole::FileIcon::releaseFile(Renderer&) {
   setEmblems(false, false);
+  m_folderThumbnailOverride.reset();
   m_videoExtensionText.clear();
   const bool changed = m_prepared || m_thumbnailSource || m_thumbnail || m_asset || !m_texture.empty();
   m_prepared.reset();
@@ -544,8 +545,12 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
       && imageWidth >= 48.0F && imageHeight >= 32.0F;
   if (canShowVideoBadge) {
     const float fontSize = std::clamp(m_size * 0.14F, 8.5F, 11.5F);
-    m_videoBadgeLabel->setText(m_videoExtensionText);
-    m_videoBadgeLabel->setFontSize(fontSize);
+    if (m_videoBadgeLabel->text() != m_videoExtensionText) {
+      m_videoBadgeLabel->setText(m_videoExtensionText);
+    }
+    if (std::abs(m_videoBadgeLabel->fontSize() - fontSize) > 0.01F) {
+      m_videoBadgeLabel->setFontSize(fontSize);
+    }
     const auto badgeMeasured = m_videoBadge->measure(renderer, LayoutConstraints::unconstrained());
     const float inset = std::clamp(imageWidth * 0.04F, 4.0F, 8.0F);
     if (badgeMeasured.width + inset * 2.0F <= imageWidth * 0.75F) {

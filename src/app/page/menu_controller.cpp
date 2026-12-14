@@ -581,7 +581,7 @@ void MenuController::showFolderViewMenu(const luciole::Location& target) {
           return;
         }
         if (id == kFolderThumbnailsId) {
-          m_page.setFolderThumbnails(target, !folderThumbnails, false);
+          m_page.setFolderThumbnails(target, !folderThumbnails);
           return;
         }
         const bool recursive = id >= kSubtreeOffset;
