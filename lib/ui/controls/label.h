@@ -81,6 +81,7 @@ public:
   LabelBaselineMode baselineMode() const noexcept { return m_baselineMode; }
   float baselineOffset() const noexcept { return m_baselineOffset; }
   float textOriginX() const noexcept { return m_textNode->x(); }
+  float textWidth() const noexcept { return m_measuredTextWidth; }
   bool useMarkup() const noexcept { return m_textNode->useMarkup(); }
   int textMaxLines() const noexcept { return m_textNode->maxLines(); }
   float textWrapWidth() const noexcept { return m_textNode->maxWidth(); }
@@ -113,6 +114,7 @@ private:
   TextNode* m_textNode = nullptr;
   float m_minWidth = 0.0F;
   float m_baselineOffset = 0.0F;
+  float m_measuredTextWidth = 0.0F;
   ColorSpec m_color = colorSpecFromRole(ColorRole::OnSurface);
   Signal<>::ScopedConnection m_paletteConn;
   std::optional<ColorSpec> m_shadowColor;

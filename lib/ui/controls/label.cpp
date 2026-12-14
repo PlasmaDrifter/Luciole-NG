@@ -578,6 +578,7 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   // or lay out a multi-line block. Auto-scroll always renders a single marquee line.
   const bool singleLine = m_autoScroll || metrics.lineCount <= 1;
   const float measuredWidth = measureMaxWidth > 0.0F ? std::min(metrics.width, measureMaxWidth) : metrics.width;
+  m_measuredTextWidth = measuredWidth;
   m_fullTextWidth = m_autoScroll ? measuredWidth : 0.0F;
   const bool hasAssignedWidth = constraints.hasExactWidth();
   const float assignedWidth = constraints.maxWidth;

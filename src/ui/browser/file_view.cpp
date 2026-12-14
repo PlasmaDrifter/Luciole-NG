@@ -236,6 +236,26 @@ namespace {
   public:
     void setThumbnailVisible(bool visible) { m_icon->setThumbnailVisible(visible); }
     void releaseFile(Renderer& renderer) { m_icon->releaseFile(renderer); }
+    bool hitTest(float x, float y) const noexcept {
+      if (y < 0.0F || y > height()) {
+        return false;
+      }
+      const float nameW = std::min(m_name->width(), m_name->textWidth());
+      const float parentW = m_parent->visible() ? std::min(m_parent->width(), m_parent->textWidth()) : 0.0F;
+      const float textW = std::max(nameW, parentW);
+      constexpr float kTextPad = 4.0F;
+      const bool rtl = Style::rtl();
+      const float iconLeft = m_icon->x();
+      const float iconRight = iconLeft + m_icon->width();
+      const float colX = m_nameColumn->x();
+      const float leftEdge = rtl
+          ? std::min(iconLeft, colX + m_nameColumn->width() - textW - kTextPad)
+          : (m_treePrefix->visible() ? m_treePrefix->x() : iconLeft);
+      const float rightEdge = rtl
+          ? (m_treePrefix->visible() ? m_treePrefix->x() + m_treePrefix->width() : iconRight)
+          : std::max(iconRight, colX + textW + kTextPad);
+      return x >= leftEdge && x <= rightEdge;
+    }
     LayoutRect nameSceneRect() const {
       float x = 0.0F;
       float y = 0.0F;
@@ -404,6 +424,27 @@ namespace {
   public:
     void setThumbnailVisible(bool visible) { m_icon->setThumbnailVisible(visible); }
     void releaseFile(Renderer& renderer) { m_icon->releaseFile(renderer); }
+    bool hitTest(float x, float y) const noexcept {
+      constexpr float kPad = 2.0F;
+      if (x >= m_icon->x() - kPad
+          && x <= m_icon->x() + m_icon->width() + kPad
+          && y >= m_icon->y() - kPad
+          && y <= m_icon->y() + m_icon->height() + kPad) {
+        return true;
+      }
+      const auto hitLabel = [x, y](const Label* label) noexcept {
+        if (!label->visible()) {
+          return false;
+        }
+        const float w = std::min(label->width(), label->textWidth() + 8.0F);
+        const float left = label->x() + (label->width() - w) * 0.5F;
+        return x >= left && x <= left + w && y >= label->y() && y <= label->y() + label->height();
+      };
+      if (hitLabel(m_name) || hitLabel(m_parent)) {
+        return true;
+      }
+      return std::ranges::any_of(m_captions, hitLabel);
+    }
     LayoutRect nameSceneRect(float singleLineHeight) const {
       float x = 0.0F;
       float y = 0.0F;
@@ -553,7 +594,15 @@ void luciole::FileViewAdapter::setTileVisible(Node& tile, bool visible) {
   }
 }
 void luciole::FileViewAdapter::releaseTile(Node& tile, Renderer& renderer) {
-  m_tiles.erase(&tile);
+  if (const auto found = m_tiles.find(&tile); found != m_tiles.end()) {
+    if (found->second.entry) {
+      if (const auto entryIt = m_entryTiles.find(*found->second.entry);
+          entryIt != m_entryTiles.end() && entryIt->second == &tile) {
+        m_entryTiles.erase(entryIt);
+      }
+    }
+    m_tiles.erase(found);
+  }
   if (m_mode == ViewMode::Grid) {
     static_cast<FileTile&>(tile).releaseFile(renderer);
   } else {
@@ -586,6 +635,12 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
   const auto id = model.rows()[index];
   auto& state = m_tiles[&tile];
   if (state.entry != id) {
+    if (state.entry) {
+      if (const auto entryIt = m_entryTiles.find(*state.entry);
+          entryIt != m_entryTiles.end() && entryIt->second == &tile) {
+        m_entryTiles.erase(entryIt);
+      }
+    }
     // A recycled slot may still be fading in its previous entry.
     if (tile.animationManager() != nullptr) {
       tile.animationManager()->cancelForOwner(&tile);
@@ -593,9 +648,12 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
     tile.setOpacity(1.0F);
     tile.setTranslate(0.0F, 0.0F);
     state.entry = id;
+    m_entryTiles[id] = &tile;
     if (state.visible) {
       reveal(tile, id);
     }
+  } else {
+    m_entryTiles[id] = &tile;
   }
   if (m_mode == ViewMode::List) {
     std::uint8_t details = 0;
@@ -842,8 +900,18 @@ bool luciole::FileViewAdapter::areaSelectionCurrent() const {
   return m_areaSelection && model.snapshot().generation == m_areaGeneration && model.rows() == m_areaRows;
 }
 
-bool luciole::FileViewAdapter::itemHitTest(std::size_t, float x, float y, float width, float height) const {
-  // Row and tile padding stay empty space, like the list's side insets, so an area selection can start there.
+bool luciole::FileViewAdapter::itemHitTest(std::size_t index, float x, float y, float width, float height) const {
+  const auto& rows = m_browser.model().rows();
+  if (index < rows.size()) {
+    if (const auto found = m_entryTiles.find(rows[index]); found != m_entryTiles.end()) {
+      const Node* tile = found->second;
+      if (tile != nullptr && tile->width() > 0.0F && tile->height() > 0.0F) {
+        return m_mode == ViewMode::Grid ? static_cast<const FileTile*>(tile)->hitTest(x, y)
+                                        : static_cast<const FileRow*>(tile)->hitTest(x, y);
+      }
+    }
+  }
+  // Fallback before a pooled slot has been laid out.
   const float inset =
       m_mode == ViewMode::Grid ? gridMetrics(m_gridIconSize, m_presentation, false).inset : Style::spaceSm;
   return x >= inset && x <= width - inset && (m_mode != ViewMode::Grid || (y >= inset && y <= height - inset));

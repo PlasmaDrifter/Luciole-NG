@@ -120,6 +120,7 @@ namespace luciole {
     bool m_areaSelection = false;
     bool m_areaToggle = false;
     std::unordered_map<const Node*, TileState> m_tiles;
+    std::unordered_map<EntryId, const Node*> m_entryTiles;
     std::unordered_set<EntryId> m_revealed; // Entries that already faded in during this visit.
     std::uint64_t m_revealVisit = 0;
   };
