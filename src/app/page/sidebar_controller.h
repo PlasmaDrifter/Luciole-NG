@@ -156,6 +156,8 @@ private:
   bool m_showNetwork = true;
   bool m_showRecent = true;
   bool m_showTrash = true;
+  double m_highlightOpacity = 1.0;
+  double m_hoverOpacity = 1.0;
   bool m_removingDrive = false;
   int m_sidebarStartWidth = luciole::kDefaultSidebarWidth;
   int m_sidebarStartVisibleWidth = luciole::kDefaultSidebarWidth;

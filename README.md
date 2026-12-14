@@ -22,24 +22,26 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 
 <table>
   <tr>
-    <td><a href="assets/screenshots/quick-look.png"><img src="assets/screenshots/quick-look.png" alt="Quick Look dialog previewing a wallpaper over the grid view" width="440" /></a></td>
-    <td><a href="assets/screenshots/list-grouped.png"><img src="assets/screenshots/list-grouped.png" alt="Downloads in list view, grouped by type, with the preview pane" width="440" /></a></td>
+    <td><a href="assets/screenshots/catppuccin-grid.png"><img src="assets/screenshots/catppuccin-grid.png" alt="Catppuccin dark theme in Grid view with 2x2 folder thumbnail collages, colored sidebar icons, aligned tabs, and reordered toolbar" width="440" /></a></td>
+    <td><a href="assets/screenshots/tokyo-night-list.png"><img src="assets/screenshots/tokyo-night-list.png" alt="Tokyo Night dark theme in grouped List view with translucent highlights, Show Hidden toggled, and preview pane" width="440" /></a></td>
   </tr>
   <tr>
-    <td><a href="assets/screenshots/columns-text-preview.png"><img src="assets/screenshots/columns-text-preview.png" alt="Column view with a Markdown file previewed as text" width="440" /></a></td>
-    <td><a href="assets/screenshots/split-view.png"><img src="assets/screenshots/split-view.png" alt="Split view with a wallpaper grid and the Downloads list" width="440" /></a></td>
+    <td><a href="assets/screenshots/dracula-split.png"><img src="assets/screenshots/dracula-split.png" alt="Dracula dark theme in Split View with colored sidebar bookmarks and aligned tabs" width="440" /></a></td>
+    <td><a href="assets/screenshots/rose-pine-light.png"><img src="assets/screenshots/rose-pine-light.png" alt="Rose Pine light theme in Miller Columns view with soft translucent sidebar and tab highlights" width="440" /></a></td>
   </tr>
 </table>
 
 ## What's Changed in Luciole-NG
 
+- **Built-in theme presets:** Choose from Noctalia (default, follows `colors.toml`), Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, and Rose Pine in Dark or Light mode (`Settings -> Appearance -> Theme`).
+- **Highlight and hover opacity sliders:** Adjust selection highlight opacity across folders, sidebar rows, and tabs alongside hover highlight opacity (`Settings -> Appearance -> Theme`).
 - **Per-folder view memory:** View mode, sort settings, and separate `grid_icon_size` / `list_icon_size` preferences can be saved per folder in `folder_views.toml` (`Settings -> Appearance -> Remember folder views`, enabled by default).
 - **Frameless client-side tab bar by default:** Starts without a system titlebar (`use_ssd = false` default) using Luciole's integrated tab strip and window controls.
 - **Dolphin-style folder preview collages:** Folder icons render up to 4 nested file thumbnails in a 2x2 collage (`Settings -> Thumbnails -> Folder Thumbnails`, enabled by default), while still respecting explicit existing custom folder icon files.
 - **Location-bar-aligned tabs:** Aligns the left edge of tabs in the top tab strip with the left edge of the Location bar (`Settings -> Appearance -> Align tabs to location bar`, enabled by default).
 - **Hideable Trash entry in sidebar:** Toggle Trash visibility from `Settings -> Appearance -> Show Trash` or directly via right-click -> **Hide Trash** in the Places sidebar.
 - **Custom sidebar folder icon colors:** Assign preset hex colors to pinned Places bookmarks via right-click -> **Icon Color** or the color swatches in **Change Icon...**, persisted in `state.toml`.
-- **Reordered toolbar layout:** Action buttons (`New Folder`, `Empty Trash`, `Sort`, `View`, `Operations`) are grouped to the left of the Location bar, keeping `Search` and the application menu button (`...`) on the right.
+- **Reordered toolbar with Show Hidden toggle:** Action buttons (`New Folder`, `Empty Trash`, `Sort`, `View`, `Operations`, `Show Hidden`) sit to the left of the Location bar, keeping `Search` and the application menu button (`...`) on the right.
 
 ## Core Features (from Upstream)
 

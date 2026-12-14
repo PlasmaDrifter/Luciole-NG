@@ -80,6 +80,8 @@ void SidebarController::load(const luciole::BrowserSettings& settings) {
   m_showNetwork = settings.showNetwork;
   m_showRecent = shownRecent(settings);
   m_showTrash = settings.showTrash;
+  m_highlightOpacity = settings.highlightOpacity;
+  m_hoverOpacity = settings.hoverOpacity;
   m_showToggle = settings.showSidebarButton;
 }
 
@@ -120,8 +122,10 @@ void SidebarController::applySettings(
     }
   }
   if (force || before.highlightOpacity != settings.highlightOpacity || before.hoverOpacity != settings.hoverOpacity) {
+    m_highlightOpacity = settings.highlightOpacity;
+    m_hoverOpacity = settings.hoverOpacity;
     if (m_places) {
-      m_places->setHighlightOpacities(settings.highlightOpacity, settings.hoverOpacity);
+      m_places->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
     }
   }
   if (force || before.sidebarWidth != settings.sidebarWidth) {
@@ -228,6 +232,7 @@ void SidebarController::configureCallbacks() {
   m_places->setShowNetwork(m_showNetwork);
   m_places->setShowRecent(m_showRecent);
   m_places->setShowTrash(m_showTrash);
+  m_places->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
   m_places->setOpenCallback([this](const luciole::Location& location) {
     m_page.setActionMessage({});
     m_page.browser().open(location);
