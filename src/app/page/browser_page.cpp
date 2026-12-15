@@ -3401,7 +3401,7 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
 }
 
 void BrowserPage::syncThumbnailPrewarm(Renderer& renderer) {
-  constexpr std::size_t kMaxPrewarmEntries = 1000;
+  constexpr std::size_t kMaxPrewarmEntries = 2500;
   constexpr std::size_t kPrewarmWindow = 64;
   if (!m_visible || m_thumbnails.clearing()) {
     m_prewarmLeases.clear();
