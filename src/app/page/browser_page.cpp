@@ -2795,6 +2795,7 @@ bool BrowserPage::folderThumbnailsFor(const luciole::Location& folder) const {
 
 void BrowserPage::setFolderThumbnails(const luciole::Location& folder, bool show) {
   m_folderView.setFolderThumbnails(folder, show);
+  m_prewarmKey = {};
 }
 
 void BrowserPage::applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
@@ -3367,6 +3368,7 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
   );
   // A translucent overlay (background_opacity below 1) would otherwise show the panes through it.
   m_body->setVisible(!overlay());
+  syncThumbnailPrewarm(renderer);
   m_body->arrange(renderer, m_pageBounds);
   m_archiveController.layout(renderer, m_pageBounds);
   m_diskUsageController.layout(renderer, m_pageBounds);
@@ -3395,6 +3397,93 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
   m_fileKeys.notifyStateChanged();
   if (placesLate) {
     m_surface->requestUpdate();
+  }
+}
+
+void BrowserPage::syncThumbnailPrewarm(Renderer& renderer) {
+  constexpr std::size_t kMaxPrewarmEntries = 1000;
+  constexpr std::size_t kPrewarmWindow = 64;
+  if (!m_visible || m_thumbnails.clearing()) {
+    m_prewarmLeases.clear();
+    m_prewarmIndex = 0;
+    m_prewarmKey = {};
+    return;
+  }
+  const auto& snapshot = browser().model().snapshot();
+  if (snapshot.status != luciole::DirectoryStatus::Ready) {
+    m_prewarmLeases.clear();
+    m_prewarmIndex = 0;
+    m_prewarmKey = {};
+    return;
+  }
+  const float baseSize = m_viewMode == luciole::ViewMode::Grid ? gridIconSize() : static_cast<float>(m_listIconSize);
+  const float landscapeScale =
+      static_cast<float>(std::clamp(m_savedSettings.presentation.landscapeThumbnailScale, 100, 175)) / 100.0F;
+  const float renderScale = renderer.renderScale();
+  const int regularPixels = static_cast<int>(std::ceil(baseSize * landscapeScale * renderScale));
+  const int folderPixels = static_cast<int>(std::ceil(baseSize * renderScale));
+  const bool thumbnailsEnabled = !browser().folderView() || browser().folderView()->showThumbnails.value_or(true);
+  const auto thumbOptions = m_thumbnails.options();
+  const ThumbnailPrewarmKey key{
+      browser().contextSerial(),
+      snapshot.generation,
+      m_viewMode,
+      regularPixels,
+      folderPixels,
+      thumbnailsEnabled,
+      thumbOptions.policy,
+      thumbOptions.folderThumbnails,
+      thumbOptions.maxFileMiB,
+  };
+  if (key != m_prewarmKey) {
+    m_prewarmKey = key;
+    m_prewarmLeases.clear();
+    m_prewarmIndex = 0;
+  }
+  if (!thumbnailsEnabled || thumbOptions.policy == luciole::ThumbnailPolicy::Never
+      || snapshot.entries.size() > kMaxPrewarmEntries) {
+    m_prewarmLeases.clear();
+    m_prewarmIndex = snapshot.entries.size();
+    return;
+  }
+  std::erase_if(m_prewarmLeases, [](const auto& lease) { return !lease || !lease->sourceKey.empty(); });
+  while (m_prewarmIndex < snapshot.entries.size() && m_prewarmLeases.size() < kPrewarmWindow) {
+    const auto& entry = snapshot.entries[m_prewarmIndex];
+    if (entry.symlink || !entry.modifiedSeconds) {
+      ++m_prewarmIndex;
+      continue;
+    }
+    std::optional<bool> folderOverride;
+    int pixels = 0;
+    if (entry.type == luciole::FileType::Regular) {
+      pixels = regularPixels;
+    } else if (entry.type == luciole::FileType::Directory && baseSize >= 32.0F) {
+      folderOverride = m_folderView.folderThumbnailOverrideFor(entry.location());
+      if (folderOverride && !*folderOverride) {
+        ++m_prewarmIndex;
+        continue;
+      }
+      if (!folderOverride && !thumbOptions.folderThumbnails) {
+        ++m_prewarmIndex;
+        continue;
+      }
+      pixels = folderPixels;
+    } else {
+      ++m_prewarmIndex;
+      continue;
+    }
+    auto lease = m_thumbnails.request(entry, pixels, false, luciole::ThumbnailPurpose::Thumbnail, folderOverride);
+    if (!lease) {
+      if (m_thumbnails.reservedBytes() >= luciole::ThumbnailService::kResidentBudget) {
+        break;
+      }
+      ++m_prewarmIndex;
+      continue;
+    }
+    ++m_prewarmIndex;
+    if (lease->sourceKey.empty()) {
+      m_prewarmLeases.push_back(std::move(lease));
+    }
   }
 }
 

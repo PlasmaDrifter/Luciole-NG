@@ -324,8 +324,9 @@ namespace {
       arguments.insert(
           arguments.end(),
           {"-i", "/proc/self/fd/3", "-map", "0:V:0", "-frames:v", "1", "-an", "-sn", "-threads", "1", "-vf",
-           "scale=" + std::to_string(side) + ':' + std::to_string(side) + ":force_original_aspect_ratio=decrease", "-y",
-           output.native()}
+           "scale=iw*sar:ih,setsar=1,scale=" + std::to_string(side) + ':' + std::to_string(side)
+               + ":force_original_aspect_ratio=decrease",
+           "-y", output.native()}
       );
       (void)::unlink(output.c_str());
       const auto result =

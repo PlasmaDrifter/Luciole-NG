@@ -439,6 +439,7 @@ private:
   luciole::WindowSurface& surface() override;
   InputDispatcher& dispatcher() override;
   void focusFileList() override;
+  void syncThumbnailPrewarm(Renderer& renderer);
 
   WaylandConnection& m_connection;
   RenderContext& m_renderer;
@@ -467,6 +468,21 @@ private:
   std::string m_thumbnailError;
   std::uint64_t m_thumbnailRevision = 0;
   std::uint64_t m_thumbnailContext = 0;
+  struct ThumbnailPrewarmKey {
+    std::uint64_t contextSerial = 0;
+    std::uint64_t generation = 0;
+    luciole::ViewMode viewMode = luciole::ViewMode::Grid;
+    int regularPixels = 0;
+    int folderPixels = 0;
+    bool thumbnailsEnabled = false;
+    luciole::ThumbnailPolicy policy = luciole::ThumbnailPolicy::Local;
+    bool folderThumbnails = false;
+    int maxFileMiB = 0;
+    bool operator==(const ThumbnailPrewarmKey&) const = default;
+  };
+  ThumbnailPrewarmKey m_prewarmKey;
+  std::size_t m_prewarmIndex = 0;
+  std::vector<std::shared_ptr<const luciole::FileIconImage>> m_prewarmLeases;
   luciole::FileViewAdapter m_listAdapter;
   luciole::FileViewAdapter m_compactAdapter;
   luciole::FileViewAdapter m_gridAdapter;

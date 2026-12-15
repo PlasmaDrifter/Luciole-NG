@@ -755,10 +755,11 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
               modern ? action : static_cast<std::uint32_t>(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
           );
           const bool ask = modern && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK;
-          const bool copy = ask ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) != 0
-                                : !modern || action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
-          const bool move = ask ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE) != 0
-                                : modern && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
+          const bool menu = ask || (modern && prompt);
+          const bool copy = menu ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) != 0
+                                 : !modern || action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+          const bool move = menu ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE) != 0
+                                 : modern && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
           DropOptions options{
               .action = ask || prompt ? DragAction::Ask
                   : move              ? DragAction::Move
