@@ -22,19 +22,20 @@ namespace luciole {
     View,
     Operations,
     ShowHidden,
+    SplitView,
     Menu
   };
-  inline constexpr std::size_t kToolbarItemCount = 13;
+  inline constexpr std::size_t kToolbarItemCount = 14;
   using ToolbarOrder = std::array<ToolbarItem, kToolbarItemCount>;
   inline constexpr ToolbarOrder kDefaultToolbarOrder{
-      ToolbarItem::Sidebar,    ToolbarItem::Back,       ToolbarItem::Forward,  ToolbarItem::Parent,
-      ToolbarItem::NewFolder,  ToolbarItem::EmptyTrash, ToolbarItem::Sort,     ToolbarItem::View,
-      ToolbarItem::ShowHidden, ToolbarItem::Location, ToolbarItem::Search,     ToolbarItem::Operations,
-      ToolbarItem::Menu
+      ToolbarItem::Sidebar,    ToolbarItem::Back,       ToolbarItem::Forward,    ToolbarItem::Parent,
+      ToolbarItem::NewFolder,  ToolbarItem::EmptyTrash, ToolbarItem::Sort,       ToolbarItem::View,
+      ToolbarItem::ShowHidden, ToolbarItem::Location,   ToolbarItem::Search,     ToolbarItem::SplitView,
+      ToolbarItem::Operations, ToolbarItem::Menu
   };
   inline constexpr std::array<std::string_view, kToolbarItemCount> kToolbarItemNames{
-      "sidebar",    "back",        "forward", "parent",     "location",    "search", "new_folder",
-      "empty_trash", "sort",       "view",    "operations", "show_hidden", "menu"
+      "sidebar",    "back",       "forward",    "parent",      "location",   "search",     "new_folder",
+      "empty_trash", "sort",      "view",       "operations",  "show_hidden", "split_view", "menu"
   };
 
   inline bool validToolbarOrder(ToolbarOrder order) {

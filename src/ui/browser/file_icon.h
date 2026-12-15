@@ -20,6 +20,7 @@ namespace luciole {
     void bindFile(const DirectoryEntry& entry, ColorSpec foreground);
     void setEmblems(bool link, bool readOnly);
     void setVideoExtensionBadge(bool enabled);
+    void setLandscapeThumbnailScale(int percent);
     void setThumbnailsEnabled(bool enabled);
     void setFolderThumbnailOverride(std::optional<bool> enabled);
     void setThumbnailVisible(bool visible);
@@ -29,6 +30,7 @@ namespace luciole {
     void setIconSize(float size);
     void setPreviewHeight(float height);
     void setPreparedImage(std::shared_ptr<const FileIconImage> image);
+    LayoutRect imageBounds() const noexcept { return m_imageBounds; }
 
   protected:
     void doLayout(Renderer& renderer) override;
@@ -57,6 +59,8 @@ namespace luciole {
     bool m_thumbnailVisible = true;
     float m_size;
     float m_previewHeight = 0;
+    int m_landscapeThumbnailScale = 100;
+    LayoutRect m_imageBounds{};
     FileIconSource m_source;
     SharedFileIcon m_sourceHandle;
     ColorSpec m_foreground = colorSpecFromRole(ColorRole::OnSurface);

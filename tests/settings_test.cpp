@@ -1157,11 +1157,12 @@ namespace {
         && order[4] == ToolbarItem::Forward
         && order[10] == ToolbarItem::ShowHidden
         && order[11] == ToolbarItem::Location
-        && order[12] == ToolbarItem::Operations
+        && order[12] == ToolbarItem::SplitView
+        && order[13] == ToolbarItem::Operations
         && luciole::validToolbarOrder(order)
     );
     auto swapped = luciole::kDefaultToolbarOrder;
-    std::swap(swapped[0], swapped[12]);
+    std::swap(swapped[0], swapped[13]);
     TEST_CHECK(
         config.saveOverrides(std::array{luciole::OverrideEdit{Preference::ToolbarOrder, swapped}}) == State::Durable
     );

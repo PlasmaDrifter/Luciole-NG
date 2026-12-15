@@ -49,6 +49,7 @@ namespace luciole {
     bool showSortButton = true;
     bool showViewSwitch = true;
     bool showHiddenButton = true;
+    bool showSplitViewButton = true;
     OperationsButton operationsButton = OperationsButton::Always;
     ToolbarOrder toolbarOrder = kDefaultToolbarOrder;
     bool reduceAnimations = false;
@@ -148,6 +149,7 @@ namespace luciole {
     ShowSortButton,
     ShowViewSwitch,
     ShowHiddenButton,
+    ShowSplitViewButton,
     OperationsButton,
     ToolbarOrder,
     ReduceAnimations,
@@ -176,6 +178,7 @@ namespace luciole {
     ShowSizeCaption,
     ShowTypeCaption,
     ShowModifiedCaption,
+    LandscapeThumbnailScale,
     ShowEmblems,
     SelectionGutters,
     SidebarWidth,
@@ -290,6 +293,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowSortButton{Id::ShowSortButton};
     static constexpr PreferenceKey<bool> ShowViewSwitch{Id::ShowViewSwitch};
     static constexpr PreferenceKey<bool> ShowHiddenButton{Id::ShowHiddenButton};
+    static constexpr PreferenceKey<bool> ShowSplitViewButton{Id::ShowSplitViewButton};
     static constexpr PreferenceKey<luciole::OperationsButton> OperationsButton{Id::OperationsButton};
     static constexpr PreferenceKey<luciole::ToolbarOrder> ToolbarOrder{Id::ToolbarOrder};
     static constexpr PreferenceKey<bool> ReduceAnimations{Id::ReduceAnimations};
@@ -318,6 +322,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowSizeCaption{Id::ShowSizeCaption};
     static constexpr PreferenceKey<bool> ShowTypeCaption{Id::ShowTypeCaption};
     static constexpr PreferenceKey<bool> ShowModifiedCaption{Id::ShowModifiedCaption};
+    static constexpr PreferenceKey<int> LandscapeThumbnailScale{Id::LandscapeThumbnailScale};
     static constexpr PreferenceKey<bool> ShowEmblems{Id::ShowEmblems};
     static constexpr PreferenceKey<bool> SelectionGutters{Id::SelectionGutters};
     static constexpr PreferenceKey<int> SidebarWidth{Id::SidebarWidth};

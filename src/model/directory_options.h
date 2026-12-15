@@ -50,6 +50,7 @@ namespace luciole {
     DateFormat dateFormat = DateFormat::Iso;
     TimeFormat timeFormat = TimeFormat::Hour24;
     bool videoExtensionBadge = false; // Subtle translucent extension pill on video thumbnails.
+    int landscapeThumbnailScale = 100; // Percent width scale (100-175) for landscape thumbnails in Grid view.
     bool operator==(const BrowsePresentation&) const = default;
   };
   enum class ActivationMode : std::uint8_t { SingleClick, DoubleClick };

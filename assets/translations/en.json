@@ -128,6 +128,7 @@
       "sort": "Sort",
       "sort-button": "Sort Button",
       "split-view": "Split View",
+      "split-view-button": "Split View Button",
       "targets-changed": "The folder or targets changed. Open the menu again.",
       "this-folder": "This Folder",
       "unpin": "Unpin",
@@ -2052,6 +2053,10 @@
       "hint": "Size of icons in Grid view",
       "label": "Icon Size"
     },
+    "landscape-thumbnail-scale": {
+      "hint": "Enlarge wide (16:9) thumbnails inside Grid tiles without resizing vertical thumbnails or tile bounds",
+      "label": "Landscape Thumbnail Size"
+    },
     "grouping": {
       "hint": "Section headings in List and Grid. Sorting applies within each group; per-folder views can remember the choice."
     },
@@ -2288,6 +2293,10 @@
     "sort-button": {
       "hint": "The main menu still sorts",
       "label": "Sort Button"
+    },
+    "split-view-button": {
+      "hint": "Toggle split view from the toolbar",
+      "label": "Split View Button"
     },
     "sort-by": {
       "hint": "List headers also sort by their column",

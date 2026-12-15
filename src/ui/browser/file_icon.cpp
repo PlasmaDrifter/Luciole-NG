@@ -181,6 +181,13 @@ void luciole::FileIcon::setVideoExtensionBadge(bool enabled) {
     markLayoutDirty();
   }
 }
+void luciole::FileIcon::setLandscapeThumbnailScale(int percent) {
+  const int clamped = std::clamp(percent, 100, 175);
+  if (m_landscapeThumbnailScale != clamped) {
+    m_landscapeThumbnailScale = clamped;
+    markLayoutDirty();
+  }
+}
 void luciole::FileIcon::setThumbnailsEnabled(bool enabled) {
   if (m_thumbnailsEnabled != enabled) {
     m_thumbnailsEnabled = enabled;
@@ -221,6 +228,7 @@ void luciole::FileIcon::releaseFile(Renderer&) {
   m_thumbnailPixels = 0;
   m_metadataPending = false;
   m_asset.reset();
+  m_imageBounds = {};
   clearArtwork();
   if (changed) {
     markLayoutDirty();
@@ -424,10 +432,15 @@ LayoutSize luciole::FileIcon::doMeasure(Renderer&, const LayoutConstraints&) {
 }
 void luciole::FileIcon::doLayout(Renderer& renderer) {
   if (!m_thumbnailVisible) {
+    m_imageBounds = {};
     clearArtwork();
     return;
   }
-  const int pixels = static_cast<int>(std::ceil(m_size * renderer.renderScale()));
+  const float landscapeScale =
+      m_previewHeight <= 0.0F ? static_cast<float>(std::clamp(m_landscapeThumbnailScale, 100, 175)) / 100.0F : 1.0F;
+  const int pixels = static_cast<int>(
+      std::ceil((m_thumbnailSource && m_thumbnailSource->type == luciole::FileType::Directory ? m_size : m_size * landscapeScale) * renderer.renderScale())
+  );
   const bool isRegular = m_thumbnailSource
       && m_thumbnailSource->type == luciole::FileType::Regular
       && !m_thumbnailSource->symlink
@@ -489,22 +502,26 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   m_image->setTint(symbolic ? resolveColorSpec(m_foreground) : Color{1, 1, 1, 1});
   // A preview image is placed at its fitted size so its corners can be rounded; icons keep the full box.
   const bool roundPreview = m_previewHeight > 0 && !symbolic && texture.width > 0 && texture.height > 0;
-  float imageWidth = width(), imageHeight = height();
+  const bool landscapeThumb = m_previewHeight <= 0.0F
+      && !isFolder
+      && !symbolic
+      && m_thumbnail
+      && m_thumbnail->pixels
+      && texture.width > texture.height;
+  const float fitWidth = landscapeThumb ? std::min(width(), m_size * landscapeScale) : std::min(width(), m_size);
+  const float fitHeight = m_previewHeight > 0.0F ? height() : std::min(height(), m_size);
+  float imageWidth = fitWidth, imageHeight = fitHeight;
   if (texture.width > 0 && texture.height > 0) {
-    const float fit = std::min(width() / texture.width, height() / texture.height);
+    const float fit = std::min(fitWidth / texture.width, fitHeight / texture.height);
     imageWidth = texture.width * fit;
     imageHeight = texture.height * fit;
   }
   const float left = (width() - imageWidth) * 0.5F;
   const float bottom = (height() + imageHeight) * 0.5F;
+  m_imageBounds = {left, bottom - imageHeight, imageWidth, imageHeight};
   layoutCheckerboard(left, bottom - imageHeight, imageWidth, imageHeight, texture.valid() && m_textureCheckerboard);
-  if (roundPreview) {
-    m_image->setPosition(left, bottom - imageHeight);
-    m_image->setSize(imageWidth, imageHeight);
-  } else {
-    m_image->setPosition(0, 0);
-    m_image->setSize(width(), height());
-  }
+  m_image->setPosition(left, bottom - imageHeight);
+  m_image->setSize(imageWidth, imageHeight);
   const auto collageTexture = m_collageTexture.texture();
   const bool showCollage = isFolder && texture.valid() && collageTexture.valid();
   m_collage->setVisible(showCollage);

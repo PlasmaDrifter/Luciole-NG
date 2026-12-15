@@ -155,6 +155,7 @@ namespace {
       m_icon->setIconSize(m_iconSize);
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       m_icon->setVideoExtensionBadge(presentation.videoExtensionBadge);
+      m_icon->setLandscapeThumbnailScale(presentation.landscapeThumbnailScale);
       m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_icon->setFolderThumbnailOverride(folderThumbnailOverride);
       m_name->setText(tree.status.empty() ? entry.displayName() : entry.displayName() + " · " + tree.status);
@@ -362,6 +363,7 @@ namespace {
       m_icon->bindFile(entry, itemContent(chosen, hover, ColorRole::OnSurface));
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       m_icon->setVideoExtensionBadge(presentation.videoExtensionBadge);
+      m_icon->setLandscapeThumbnailScale(presentation.landscapeThumbnailScale);
       m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_icon->setFolderThumbnailOverride(folderThumbnailOverride);
       const std::array captionText{
@@ -401,7 +403,7 @@ namespace {
       const auto metrics = luciole::gridMetrics(renderer, m_iconSize, m_presentation, m_parent->visible());
       const float labelWidth = std::max(1.0F, width() - metrics.inset * 2);
       m_background->arrange(renderer, {0, 0, width(), height()});
-      m_icon->arrange(renderer, {(width() - m_iconSize) * 0.5F, metrics.inset, m_iconSize, m_iconSize});
+      m_icon->arrange(renderer, {metrics.inset, metrics.inset, labelWidth, m_iconSize});
       m_name->setMaxWidth(labelWidth);
       LayoutConstraints nameConstraints;
       nameConstraints.setExactWidth(labelWidth);
@@ -426,10 +428,15 @@ namespace {
     void releaseFile(Renderer& renderer) { m_icon->releaseFile(renderer); }
     bool hitTest(float x, float y) const noexcept {
       constexpr float kPad = 2.0F;
-      if (x >= m_icon->x() - kPad
-          && x <= m_icon->x() + m_icon->width() + kPad
-          && y >= m_icon->y() - kPad
-          && y <= m_icon->y() + m_icon->height() + kPad) {
+      const auto bounds = m_icon->imageBounds();
+      const float iconLeft = m_icon->x() + (bounds.width > 0.0F ? bounds.x : 0.0F);
+      const float iconTop = m_icon->y() + (bounds.height > 0.0F ? bounds.y : 0.0F);
+      const float iconW = bounds.width > 0.0F ? bounds.width : m_icon->width();
+      const float iconH = bounds.height > 0.0F ? bounds.height : m_icon->height();
+      if (x >= iconLeft - kPad
+          && x <= iconLeft + iconW + kPad
+          && y >= iconTop - kPad
+          && y <= iconTop + iconH + kPad) {
         return true;
       }
       const auto hitLabel = [x, y](const Label* label) noexcept {

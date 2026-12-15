@@ -127,9 +127,37 @@ namespace {
     if (!native || !options.folderThumbnails || options.policy == ThumbnailPolicy::Never || g_cancellable_is_cancelled(cancel)) {
       return result;
     }
+    if (options.policy == ThumbnailPolicy::Local && networkFilesystem(*native)) {
+      return result;
+    }
     struct stat dirStat{};
     if (::lstat(native->c_str(), &dirStat) != 0 || !S_ISDIR(dirStat.st_mode)) {
       return result;
+    }
+    ThumbnailStore store;
+    const auto location = source.location();
+    const auto dirStamp = stamp(dirStat);
+    const auto relative = std::filesystem::path(*native).lexically_relative(store.root());
+    const bool insideCache = !relative.empty() && *relative.begin() != "..";
+    const std::string expectedFilmstrip = options.videoFilmstrip ? "1" : "0";
+    const std::string expectedPolicy = options.policy == ThumbnailPolicy::All ? "all" : "local";
+    if (!insideCache && side <= 1024) {
+      if (auto cached = store.read(
+              location.uri(), side, static_cast<std::uint64_t>(dirStat.st_mtim.tv_sec), std::nullopt, dirStamp, false
+          );
+          cached
+          && cached->text.contains("X-Luciole::FolderVersion")
+          && cached->text.at("X-Luciole::FolderVersion") == "1"
+          && cached->text.contains("X-Luciole::Filmstrip")
+          && cached->text.at("X-Luciole::Filmstrip") == expectedFilmstrip
+          && cached->text.contains("X-Luciole::Policy")
+          && cached->text.at("X-Luciole::Policy") == expectedPolicy) {
+        struct stat afterDir{};
+        if (::lstat(native->c_str(), &afterDir) == 0 && stamp(afterDir) == dirStamp && !g_cancellable_is_cancelled(cancel)) {
+          result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(cached->image));
+        }
+        return result;
+      }
     }
     const auto candidates =
         discoverFolderCandidates(*native, networkFilesystem, options.policy, thumbnailers, cancel);
@@ -169,7 +197,27 @@ namespace {
     const int collageW = std::max(32, static_cast<int>(std::lround(static_cast<double>(side) * 0.82)));
     const int collageH = std::max(24, static_cast<int>(std::lround(static_cast<double>(side) * 0.52)));
     auto collage = composeFolderCollage(tiles, collageW, collageH);
-    if (collage.width > 0 && collage.height > 0 && !g_cancellable_is_cancelled(cancel)) {
+    struct stat afterDir{};
+    if (collage.width > 0
+        && collage.height > 0
+        && ::lstat(native->c_str(), &afterDir) == 0
+        && stamp(afterDir) == dirStamp
+        && !g_cancellable_is_cancelled(cancel)) {
+      if (!insideCache && side <= 1024) {
+        ThumbnailPng cached{
+            .image = collage,
+            .text = {
+                {"Thumb::URI", location.uri()},
+                {"Thumb::MTime", std::to_string(dirStat.st_mtim.tv_sec)},
+                {"X-Luciole::Stamp", dirStamp},
+                {"X-Luciole::FolderVersion", "1"},
+                {"X-Luciole::Filmstrip", expectedFilmstrip},
+                {"X-Luciole::Policy", expectedPolicy},
+                {"Software", "Luciole"}
+            }
+        };
+        result.writes.push_back(ThumbnailCacheWrite{std::move(cached), side});
+      }
       result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(collage));
     }
     return result;
@@ -214,6 +262,48 @@ namespace {
       return result;
     }
     const bool media = mime.starts_with("video/") || mime.starts_with("audio/");
+    const auto relative = std::filesystem::path(*native).lexically_relative(store.root());
+    const bool insideCache = !relative.empty() && *relative.begin() != "..";
+    const bool videoPreview = mime.starts_with("video/") && purpose == luciole::ThumbnailPurpose::Preview;
+    const auto etag = source.etag();
+    // Fast probe path: avoid opening the source media file or querying GIO when validating an existing cache entry.
+    if (!generate && !etag) {
+      struct stat before{};
+      if (::lstat(native->c_str(), &before) < 0
+          || !S_ISREG(before.st_mode)
+          || before.st_size <= 0
+          || (!media
+              && static_cast<std::uint64_t>(before.st_size)
+                  > static_cast<std::uint64_t>(options.maxFileMiB) * 1024U * 1024U)) {
+        return result;
+      }
+      if ((source.size && *source.size != static_cast<std::uint64_t>(before.st_size))
+          || (source.modifiedSeconds && *source.modifiedSeconds != static_cast<std::uint64_t>(before.st_mtim.tv_sec))) {
+        return result;
+      }
+      if (source.contentRevision
+          && (before.st_ctim.tv_sec < 0
+              || static_cast<std::uint64_t>(before.st_ctim.tv_sec) != source.contentRevision->seconds
+              || static_cast<std::uint32_t>(before.st_ctim.tv_nsec) != source.contentRevision->nanoseconds)) {
+        return result;
+      }
+      const auto sourceStamp = stamp(before);
+      if (!insideCache && side <= 1024 && !videoPreview) {
+        if (auto cached = store.read(
+                location.uri(), side, static_cast<std::uint64_t>(before.st_mtim.tv_sec),
+                static_cast<std::uint64_t>(before.st_size), sourceStamp, purpose == ThumbnailPurpose::Thumbnail
+            );
+            cached && adaptCachedVideo(*cached, mime, options, purpose)) {
+          struct stat after{};
+          if (::lstat(native->c_str(), &after) == 0 && stamp(after) == sourceStamp && !g_cancellable_is_cancelled(cancel)) {
+            result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(cached->image));
+          }
+          return result;
+        }
+      }
+      result.decodeNeeded = true;
+      return result;
+    }
     const luciole::Fd file(::open(native->c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
     struct stat before{};
     if (!file.valid()
@@ -236,7 +326,6 @@ namespace {
                                     ",time::changed-nsec," G_FILE_ATTRIBUTE_TIME_CHANGED_USEC,
         G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancel, nullptr
     ));
-    const auto etag = source.etag();
     if (!current || (etag && (!g_file_info_get_etag(current.get()) || *etag != g_file_info_get_etag(current.get())))) {
       return result;
     }
@@ -247,9 +336,6 @@ namespace {
       return result;
     }
     const auto sourceStamp = stamp(before);
-    const auto relative = std::filesystem::path(*native).lexically_relative(store.root());
-    const bool insideCache = !relative.empty() && *relative.begin() != "..";
-    const bool videoPreview = mime.starts_with("video/") && purpose == luciole::ThumbnailPurpose::Preview;
     if (!generate && !insideCache && side <= 1024 && !videoPreview) {
       if (auto cached = store.read(
               location.uri(), side, static_cast<std::uint64_t>(before.st_mtim.tv_sec),
@@ -720,7 +806,8 @@ struct luciole::ThumbnailService::State : std::enable_shared_from_this<State> {
         ++it;
       }
     }
-    while (probes < 4) {
+    const std::size_t maxProbes = std::clamp<std::size_t>(std::thread::hardware_concurrency(), 8, 16);
+    while (probes < maxProbes) {
       const auto item = next(Stage::ProbeQueued);
       if (item == cache.end()) {
         break;

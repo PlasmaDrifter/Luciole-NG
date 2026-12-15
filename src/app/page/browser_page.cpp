@@ -916,6 +916,9 @@ void BrowserPage::prepare(LayoutRect bounds, bool active, bool roundCorner) {
   const bool split = m_hasOther && m_hasOther();
   m_paneHeader->setVisible(split);
   m_paneHeader->setParticipatesInLayout(split);
+  if (m_splitViewButton != nullptr) {
+    m_splitViewButton->setSelected(split);
+  }
   m_paneTitle->setText(title());
   m_paneTitle->setColor(colorSpecFromRole(active ? ColorRole::Primary : ColorRole::OnSurfaceVariant));
   prepareFrame(true, true);
@@ -2608,7 +2611,9 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
     }
     if (force || before.highlightOpacity != settings.highlightOpacity || before.hoverOpacity != settings.hoverOpacity) {
       const auto ghost = luciole::ghostHighlightPalette(settings.highlightOpacity, settings.hoverOpacity);
-      for (Button* button : {m_back, m_forward, m_up, m_newFolderButton, m_emptyTrashButton, m_sortButton, m_menuButton}) {
+      for (Button* button :
+           {m_back, m_forward, m_up, m_newFolderButton, m_emptyTrashButton, m_sortButton, m_splitViewButton,
+            m_menuButton}) {
         if (button != nullptr) {
           button->setCustomPalette(ghost);
         }
@@ -2626,15 +2631,19 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
 }
 
 void BrowserPage::showToolbarButtons() {
-  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 5>{
+  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 6>{
            {{m_up, m_savedSettings.showParentButton},
             {m_newFolderButton, choosing() || m_savedSettings.showNewFolderButton},
             {m_sortButton, m_savedSettings.showSortButton},
             {m_viewSwitch, m_savedSettings.showViewSwitch},
-            {m_showHiddenButton, m_savedSettings.showHiddenButton}}
+            {m_showHiddenButton, m_savedSettings.showHiddenButton},
+            {m_splitViewButton, !choosing() && m_savedSettings.showSplitViewButton}}
        }) {
     node->setVisible(show);
     node->setParticipatesInLayout(show);
+  }
+  if (m_splitViewButton != nullptr) {
+    m_splitViewButton->setSelected(m_hasOther && m_hasOther());
   }
   m_locationBar.syncSearchVisibility();
 }
@@ -3647,6 +3656,16 @@ std::unique_ptr<Flex> BrowserPage::buildToolbar() {
            .variant = ButtonVariant::Ghost,
            .tooltip = luciole::shortcutTooltip(i18n::tr("actions.view.show-hidden"), Action::ShowHidden),
            .onClick = [this] { dispatchAction(Action::ShowHidden); }}
+      ),
+      ui::button(
+          {.out = &m_splitViewButton,
+           .glyph = "columns",
+           .glyphSize = Style::baseGlyphSize,
+           .variant = ButtonVariant::Ghost,
+           .tooltip = luciole::shortcutTooltip(i18n::tr("actions.menu.split-view"), Action::SplitView),
+           .visible = !choosing() && m_savedSettings.showSplitViewButton,
+           .participatesInLayout = !choosing() && m_savedSettings.showSplitViewButton,
+           .onClick = [this] { dispatchAction(Action::SplitView); }}
       ),
       ui::button(
           {.out = &m_menuButton,

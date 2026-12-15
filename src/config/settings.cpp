@@ -461,6 +461,7 @@ namespace {
       describe(P::ShowSortButton, "show_sort_button", [](S& s) -> auto& { return s.showSortButton; }),
       describe(P::ShowViewSwitch, "show_view_switch", [](S& s) -> auto& { return s.showViewSwitch; }),
       describe(P::ShowHiddenButton, "show_hidden_button", [](S& s) -> auto& { return s.showHiddenButton; }),
+      describe(P::ShowSplitViewButton, "show_split_view_button", [](S& s) -> auto& { return s.showSplitViewButton; }),
       describe(
           P::OperationsButton, "operations_button", [](S& s) -> auto& { return s.operationsButton; },
           {kOperationsButtons}
@@ -515,6 +516,11 @@ namespace {
       describe(
           P::ShowModifiedCaption, "show_modified_caption",
           [](S& s) -> auto& { return s.presentation.captions.modified; }
+      ),
+      describe(
+          P::LandscapeThumbnailScale, "landscape_thumbnail_scale",
+          [](S& s) -> auto& { return s.presentation.landscapeThumbnailScale; },
+          {between<100, 175>, "expected integer landscape thumbnail scale from 100 to 175"}
       ),
       describe(P::ShowEmblems, "show_emblems", [](S& s) -> auto& { return s.presentation.showEmblems; }),
       describe(P::SelectionGutters, "selection_gutters", [](S& s) -> auto& { return s.presentation.selectionGutters; }),

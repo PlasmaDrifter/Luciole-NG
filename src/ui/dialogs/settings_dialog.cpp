@@ -479,6 +479,10 @@ void SettingsDialog::addViewsPage() {
       P::GridIconSize, i18n::tr("settings.grid-icon-size.label"),
       {luciole::kGridIconSizes.begin(), luciole::kGridIconSizes.end()}, "px", i18n::tr("settings.grid-icon-size.hint")
   );
+  addNumber(
+      P::LandscapeThumbnailScale, i18n::tr("settings.landscape-thumbnail-scale.label"), {100, 175}, "%",
+      i18n::tr("settings.landscape-thumbnail-scale.hint"), 5
+  );
   addBool(P::ShowSizeCaption, i18n::tr("settings.size-caption.label"), i18n::tr("settings.size-caption.hint"));
   addBool(P::ShowTypeCaption, i18n::tr("settings.type-caption.label"), i18n::tr("settings.type-caption.hint"));
   addBool(
@@ -761,6 +765,9 @@ void SettingsDialog::addToolbar() {
   addBool(P::ShowSortButton, i18n::tr("settings.sort-button.label"), i18n::tr("settings.sort-button.hint"));
   addBool(P::ShowViewSwitch, i18n::tr("settings.view-switch.label"), i18n::tr("settings.view-switch.hint"));
   addBool(P::ShowHiddenButton, i18n::tr("settings.hidden-button.label"), i18n::tr("settings.hidden-button.hint"));
+  addBool(
+      P::ShowSplitViewButton, i18n::tr("settings.split-view-button.label"), i18n::tr("settings.split-view-button.hint")
+  );
   addChoice(
       P::OperationsButton, i18n::tr("settings.operations-button.label"),
       {{i18n::tr("settings.option.always"), luciole::OperationsButton::Always},
