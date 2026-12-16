@@ -438,8 +438,11 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   }
   const float landscapeScale =
       m_previewHeight <= 0.0F ? static_cast<float>(std::clamp(m_landscapeThumbnailScale, 100, 175)) / 100.0F : 1.0F;
-  const int pixels = static_cast<int>(
-      std::ceil((m_thumbnailSource && m_thumbnailSource->type == luciole::FileType::Directory ? m_size : m_size * landscapeScale) * renderer.renderScale())
+  const int pixels = std::min(
+      256,
+      static_cast<int>(
+          std::ceil((m_thumbnailSource && m_thumbnailSource->type == luciole::FileType::Directory ? m_size : m_size * landscapeScale) * renderer.renderScale())
+      )
   );
   const bool isRegular = m_thumbnailSource
       && m_thumbnailSource->type == luciole::FileType::Regular

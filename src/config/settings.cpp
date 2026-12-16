@@ -461,6 +461,7 @@ namespace {
       describe(P::ShowSortButton, "show_sort_button", [](S& s) -> auto& { return s.showSortButton; }),
       describe(P::ShowViewSwitch, "show_view_switch", [](S& s) -> auto& { return s.showViewSwitch; }),
       describe(P::ShowHiddenButton, "show_hidden_button", [](S& s) -> auto& { return s.showHiddenButton; }),
+      describe(P::ShowRefreshButton, "show_refresh_button", [](S& s) -> auto& { return s.showRefreshButton; }),
       describe(P::ShowSplitViewButton, "show_split_view_button", [](S& s) -> auto& { return s.showSplitViewButton; }),
       describe(
           P::OperationsButton, "operations_button", [](S& s) -> auto& { return s.operationsButton; },
@@ -668,7 +669,7 @@ namespace {
       ),
       describe(
           P::ThumbnailCacheMib, "thumbnail_cache_mib", [](S& s) -> auto& { return s.thumbnails.cacheMiB; },
-          {between<16, 8192>, "expected an integer from 16 to 8192"}
+          {between<16, 16384>, "expected an integer from 16 to 16384"}
       ),
       describe(P::TerminalCommand, "terminal_command", [](S& s) -> auto& { return s.terminalCommand; }),
       describe(P::Keybinds, "keybinds", [](S& s) -> auto& { return s.keybinds; }),

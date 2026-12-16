@@ -2631,12 +2631,13 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
 }
 
 void BrowserPage::showToolbarButtons() {
-  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 6>{
+  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 7>{
            {{m_up, m_savedSettings.showParentButton},
             {m_newFolderButton, choosing() || m_savedSettings.showNewFolderButton},
             {m_sortButton, m_savedSettings.showSortButton},
             {m_viewSwitch, m_savedSettings.showViewSwitch},
             {m_showHiddenButton, m_savedSettings.showHiddenButton},
+            {m_refreshButton, !choosing() && m_savedSettings.showRefreshButton},
             {m_splitViewButton, !choosing() && m_savedSettings.showSplitViewButton}}
        }) {
     node->setVisible(show);
@@ -3420,8 +3421,8 @@ void BrowserPage::syncThumbnailPrewarm(Renderer& renderer) {
   const float landscapeScale =
       static_cast<float>(std::clamp(m_savedSettings.presentation.landscapeThumbnailScale, 100, 175)) / 100.0F;
   const float renderScale = renderer.renderScale();
-  const int regularPixels = static_cast<int>(std::ceil(baseSize * landscapeScale * renderScale));
-  const int folderPixels = static_cast<int>(std::ceil(baseSize * renderScale));
+  const int regularPixels = std::min(256, static_cast<int>(std::ceil(baseSize * landscapeScale * renderScale)));
+  const int folderPixels = std::min(256, static_cast<int>(std::ceil(baseSize * renderScale)));
   const bool thumbnailsEnabled = !browser().folderView() || browser().folderView()->showThumbnails.value_or(true);
   const auto thumbOptions = m_thumbnails.options();
   const ThumbnailPrewarmKey key{
@@ -3745,6 +3746,16 @@ std::unique_ptr<Flex> BrowserPage::buildToolbar() {
            .variant = ButtonVariant::Ghost,
            .tooltip = luciole::shortcutTooltip(i18n::tr("actions.view.show-hidden"), Action::ShowHidden),
            .onClick = [this] { dispatchAction(Action::ShowHidden); }}
+      ),
+      ui::button(
+          {.out = &m_refreshButton,
+           .glyph = "refresh",
+           .glyphSize = Style::baseGlyphSize,
+           .variant = ButtonVariant::Ghost,
+           .tooltip = luciole::shortcutTooltip(i18n::tr("actions.navigation.refresh"), Action::Refresh),
+           .visible = !choosing() && m_savedSettings.showRefreshButton,
+           .participatesInLayout = !choosing() && m_savedSettings.showRefreshButton,
+           .onClick = [this] { dispatchAction(Action::Refresh); }}
       ),
       ui::button(
           {.out = &m_splitViewButton,

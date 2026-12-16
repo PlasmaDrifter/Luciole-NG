@@ -611,6 +611,7 @@ private:
   Button* m_sortButton = nullptr;
   Button* m_emptyTrashButton = nullptr;
   Button* m_showHiddenButton = nullptr;
+  Button* m_refreshButton = nullptr;
   Button* m_splitViewButton = nullptr;
   Button* m_closePaneButton = nullptr;
   bool m_browserDirty = true;

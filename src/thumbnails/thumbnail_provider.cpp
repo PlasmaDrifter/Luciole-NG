@@ -293,8 +293,9 @@ namespace {
       }
     }
     const auto& duration = probe.duration;
-    const std::vector<double> positions =
-        duration && *duration >= 1 ? std::vector{*duration * 0.1, *duration / 3, 0.0} : std::vector{0.0};
+    const std::vector<double> positions = duration && *duration > 10.0
+        ? std::vector{10.0, *duration / 3, 0.0}
+        : (duration && *duration >= 1.0 ? std::vector{*duration * 0.5, *duration * 0.1, 0.0} : std::vector{0.0});
     std::optional<LoadedImageFile> dark;
     std::string failure = "no video frame available";
     for (const auto position : positions) {

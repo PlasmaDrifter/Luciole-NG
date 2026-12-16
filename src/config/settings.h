@@ -49,6 +49,7 @@ namespace luciole {
     bool showSortButton = true;
     bool showViewSwitch = true;
     bool showHiddenButton = true;
+    bool showRefreshButton = false;
     bool showSplitViewButton = true;
     OperationsButton operationsButton = OperationsButton::Always;
     ToolbarOrder toolbarOrder = kDefaultToolbarOrder;
@@ -149,6 +150,7 @@ namespace luciole {
     ShowSortButton,
     ShowViewSwitch,
     ShowHiddenButton,
+    ShowRefreshButton,
     ShowSplitViewButton,
     OperationsButton,
     ToolbarOrder,
@@ -293,6 +295,7 @@ namespace luciole {
     static constexpr PreferenceKey<bool> ShowSortButton{Id::ShowSortButton};
     static constexpr PreferenceKey<bool> ShowViewSwitch{Id::ShowViewSwitch};
     static constexpr PreferenceKey<bool> ShowHiddenButton{Id::ShowHiddenButton};
+    static constexpr PreferenceKey<bool> ShowRefreshButton{Id::ShowRefreshButton};
     static constexpr PreferenceKey<bool> ShowSplitViewButton{Id::ShowSplitViewButton};
     static constexpr PreferenceKey<luciole::OperationsButton> OperationsButton{Id::OperationsButton};
     static constexpr PreferenceKey<luciole::ToolbarOrder> ToolbarOrder{Id::ToolbarOrder};

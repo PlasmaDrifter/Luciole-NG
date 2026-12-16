@@ -87,6 +87,7 @@
       "folder-thumbnails": "Folder Thumbnails",
       "folder-view": "Folder View",
       "hidden-button": "Show Hidden Button",
+      "refresh-button": "Refresh Button",
       "hide-network": "Hide Network",
       "hide-recent": "Hide Recent",
       "hide-trash": "Hide Trash",
@@ -2297,6 +2298,10 @@
     "split-view-button": {
       "hint": "Toggle split view from the toolbar",
       "label": "Split View Button"
+    },
+    "refresh-button": {
+      "hint": "Reload the current folder from the toolbar",
+      "label": "Refresh Button"
     },
     "sort-by": {
       "hint": "List headers also sort by their column",

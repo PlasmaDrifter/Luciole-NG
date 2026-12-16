@@ -230,7 +230,7 @@ SettingsDialog::SettingsDialog(
   );
   card(i18n::tr("settings.card.cache"));
   addNumber(
-      P::ThumbnailCacheMib, i18n::tr("settings.cache-limit.label"), {16, 8192}, "MiB",
+      P::ThumbnailCacheMib, i18n::tr("settings.cache-limit.label"), {16, 16384}, "MiB",
       i18n::tr("settings.cache-limit.hint")
   );
   const std::string cachedTitle = i18n::tr("settings.cache-clear.label");
@@ -765,6 +765,9 @@ void SettingsDialog::addToolbar() {
   addBool(P::ShowSortButton, i18n::tr("settings.sort-button.label"), i18n::tr("settings.sort-button.hint"));
   addBool(P::ShowViewSwitch, i18n::tr("settings.view-switch.label"), i18n::tr("settings.view-switch.hint"));
   addBool(P::ShowHiddenButton, i18n::tr("settings.hidden-button.label"), i18n::tr("settings.hidden-button.hint"));
+  addBool(
+      P::ShowRefreshButton, i18n::tr("settings.refresh-button.label"), i18n::tr("settings.refresh-button.hint")
+  );
   addBool(
       P::ShowSplitViewButton, i18n::tr("settings.split-view-button.label"), i18n::tr("settings.split-view-button.hint")
   );
