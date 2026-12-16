@@ -473,12 +473,15 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
     m_thumbnail.reset();
     m_thumbnailPixels = 0;
   }
+  const bool sameItem = !std::exchange(m_newItem, false);
+  const bool keepPendingThumbnail =
+      sameItem && !isFolder && m_thumbnailVisible && m_thumbnail && !m_thumbnail->ready && m_texture.texture().valid();
   const auto asset = m_prepared && m_prepared->pixels                         ? m_prepared
       : (!isFolder && m_thumbnailVisible && m_thumbnail && m_thumbnail->pixels) ? m_thumbnail
+      : keepPendingThumbnail                                                    ? m_thumbnail
                                                                                 : m_cache.request(m_source, pixels);
   const auto collageAsset = isFolder && m_thumbnailVisible ? m_thumbnail : nullptr;
   m_asset = asset;
-  const bool sameItem = !std::exchange(m_newItem, false);
   // While the cell still shows the same item, its current artwork stays up until the replacement can be drawn.
   updateArtwork(asset, sameItem);
   updateCollage(collageAsset, sameItem);
@@ -509,7 +512,7 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
       && !isFolder
       && !symbolic
       && m_thumbnail
-      && m_thumbnail->pixels
+      && (m_thumbnail->pixels || keepPendingThumbnail)
       && texture.width > texture.height;
   const float fitWidth = landscapeThumb ? std::min(width(), m_size * landscapeScale) : std::min(width(), m_size);
   const float fitHeight = m_previewHeight > 0.0F ? height() : std::min(height(), m_size);
@@ -558,8 +561,12 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   if (m_readOnlyEmblem->visible()) {
     m_readOnlyEmblem->arrange(renderer, {left + imageWidth - badgeSize, bottom - badgeSize, badgeSize, badgeSize});
   }
-  const bool hasVideoThumbnail =
-      m_previewHeight <= 0.0F && m_thumbnail && m_thumbnail->pixels && !symbolic && texture.width > 0 && texture.height > 0;
+  const bool hasVideoThumbnail = m_previewHeight <= 0.0F
+      && m_thumbnail
+      && (m_thumbnail->pixels || keepPendingThumbnail)
+      && !symbolic
+      && texture.width > 0
+      && texture.height > 0;
   const bool canShowVideoBadge = m_videoExtensionBadge && hasVideoThumbnail && !m_videoExtensionText.empty()
       && imageWidth >= 48.0F && imageHeight >= 32.0F;
   if (canShowVideoBadge) {

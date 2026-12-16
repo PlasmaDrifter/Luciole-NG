@@ -1892,7 +1892,15 @@ void BrowserPage::runAction(
       {Action::Up, [](BrowserPage& page, const Call&) { page.leaveFolder(); }},
       {Action::Home, [](BrowserPage& page, const Call&) { page.browser().home(); }},
       {Action::Root, [](BrowserPage& page, const Call&) { page.browser().open(luciole::Location::fromPath("/")); }},
-      {Action::Refresh, [](BrowserPage& page, const Call&) { page.browser().refresh(); }},
+      {Action::Refresh,
+       [](BrowserPage& page, const Call&) {
+         if (const auto& location = page.browser().model().snapshot().location) {
+           page.m_thumbnails.releaseLocation(*location);
+           page.m_prewarmKey = {};
+         }
+         page.browser().revalidate();
+         page.m_surface->requestLayout();
+       }},
       {Action::Stop, [](BrowserPage& page, const Call&) { page.browser().stop(); }},
       {Action::EditLocation, [](BrowserPage& page, const Call&) { page.m_locationBar.beginLocationEdit(); }},
       {Action::Search, [](BrowserPage& page, const Call&) { page.m_locationBar.openFilter(); }},

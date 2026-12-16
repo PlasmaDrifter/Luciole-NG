@@ -456,6 +456,28 @@ void luciole::BrowserController::refresh() {
   }
 }
 
+void luciole::BrowserController::revalidate() {
+  if (m_session.snapshot().status != DirectoryStatus::Ready) {
+    refresh();
+    return;
+  }
+  if (m_mount) {
+    m_mount->cancel();
+  }
+  m_mountAttempted = false;
+  m_stale = false;
+  m_staleMetadata = false;
+  m_message.clear();
+  if (m_query.empty() || !m_searchRecursive) {
+    if (m_tree && m_query.empty()) {
+      m_tree->refresh();
+    }
+    m_session.revalidate();
+  } else {
+    startSearch();
+  }
+}
+
 void luciole::BrowserController::setPollingActive(bool active) {
   m_pollingActive = active;
   const bool browseActive = !m_searchActive && active;

@@ -113,6 +113,7 @@ namespace luciole {
     bool forward();
     bool up();
     void refresh();
+    void revalidate();
     bool monitored() const { return m_session.monitored(); }
     bool hasUnmonitoredNative() const;
     void setPollingActive(bool active);
