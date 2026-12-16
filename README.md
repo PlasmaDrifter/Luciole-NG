@@ -36,7 +36,6 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 - **Built-in theme presets:** Choose from Noctalia (default, follows `colors.toml`), Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, and Rose Pine in Dark or Light mode (`Settings -> Appearance -> Theme`).
 - **Highlight and hover opacity sliders:** Adjust selection highlight opacity across folders, sidebar rows, and tabs alongside hover highlight opacity (`Settings -> Appearance -> Theme`).
 - **Per-folder view memory:** View mode, sort settings, and separate `grid_icon_size` / `list_icon_size` preferences can be saved per folder in `folder_views.toml` (`Settings -> Appearance -> Remember folder views`, enabled by default).
-- **Frameless client-side tab bar by default:** Starts without a system titlebar (`use_ssd = false` default) using Luciole's integrated tab strip and window controls.
 - **Dolphin-style folder preview collages:** Folder icons render up to 4 nested file thumbnails in a 2x2 collage (`Settings -> Thumbnails -> Folder Thumbnails`, enabled by default), while still respecting explicit existing custom folder icon files.
 - **Location-bar-aligned tabs:** Aligns the left edge of tabs in the top tab strip with the left edge of the Location bar (`Settings -> Appearance -> Align tabs to location bar`, enabled by default).
 - **Hideable Trash entry in sidebar:** Toggle Trash visibility from `Settings -> Appearance -> Show Trash` or directly via right-click -> **Hide Trash** in the Places sidebar.
