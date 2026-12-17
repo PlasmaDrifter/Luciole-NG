@@ -142,17 +142,8 @@ SettingsDialog::SettingsDialog(
                  label.setUseMarkup(false);
                  label.setEllipsize(TextEllipsize::End);
                }}
-      ),
-      ui::button(
-          {.out = &m_reset,
-           .text = i18n::tr("settings.reset.label"),
-           .glyph = "restore",
-           .controlHeight = Style::controlHeightSm,
-           .variant = ButtonVariant::Default,
-           .onClick = [this] { onResetClicked(); }}
       )
   );
-  m_reset->setOnLeave([this] { disarmReset(); });
   addChild(
       luciole::dialogHeader(i18n::tr("common.settings"), "settings", std::move(close), &m_title, std::move(actions))
   );
@@ -172,8 +163,19 @@ SettingsDialog::SettingsDialog(
            .viewportPaddingV = luciole::kSideListViewportPaddingV,
            .fillWidth = true,
            .flexGrow = 1.0F}
+      ),
+      ui::button(
+          {.out = &m_reset,
+           .text = i18n::tr("settings.reset.label"),
+           .glyph = "restore",
+           .controlHeight = Style::controlHeightSm,
+           .variant = ButtonVariant::Default,
+           .paddingH = luciole::kSideListRowPaddingH,
+           .gap = luciole::kSideListRowGap,
+           .onClick = [this] { onResetClicked(); }}
       )
   );
+  m_reset->setOnLeave([this] { disarmReset(); });
   m_navigationScroll->content()->setAlign(FlexAlign::Stretch);
   m_navigationScroll->content()->setGap(Style::spaceXs);
   auto body = ui::scrollView(
