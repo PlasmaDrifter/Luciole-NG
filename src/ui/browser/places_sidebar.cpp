@@ -207,7 +207,7 @@ void luciole::PlacesSidebar::updateDriveUsage() {
   for (const auto& row : m_driveRows) {
     if (const auto* drive = m_drives.find(row.key); drive != nullptr && drive->root == row.root) {
       applyDriveState(*row.usage, drive->usage, row.selected, m_highlightOpacity);
-      row.button->setTooltip(driveTooltip(*drive));
+      row.button->setTooltip(m_showTooltips ? driveTooltip(*drive) : std::string{});
     }
   }
   markLayoutDirty();
@@ -334,7 +334,9 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
       )
   ));
   name->setUseMarkup(false);
-  raw->setTooltip(driveTooltip(drive));
+  if (m_showTooltips) {
+    raw->setTooltip(driveTooltip(drive));
+  }
   raw->inputArea()->setTabFocusKey("drive:" + drive.key);
   raw->inputArea()->setOnKeyDown([this, key = drive.key, raw](const InputArea::KeyData& event) {
     if (!event.pressed) {
@@ -398,17 +400,19 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
     }
     if (const bool over = overEject(x); over != pointer->over) {
       pointer->over = over;
-      if (over) {
-        raw->setTooltip(ejectTooltip);
-      } else if (const auto* current = m_drives.find(key); current != nullptr) {
-        raw->setTooltip(driveTooltip(*current));
+      if (m_showTooltips) {
+        if (over) {
+          raw->setTooltip(ejectTooltip);
+        } else if (const auto* current = m_drives.find(key); current != nullptr) {
+          raw->setTooltip(driveTooltip(*current));
+        }
       }
     }
   });
   raw->setOnLeave([this, raw, pointer, key = drive.key] {
     pointer->over = false;
     pointer->pressed = false;
-    if (!m_driveDrag || m_driveDrag->key != key) {
+    if (m_showTooltips && (!m_driveDrag || m_driveDrag->key != key)) {
       if (const auto* current = m_drives.find(key); current != nullptr) {
         raw->setTooltip(driveTooltip(*current));
       }
@@ -491,7 +495,9 @@ luciole::PlacesSidebar::SeparatorRow luciole::PlacesSidebar::addSeparatorRow(std
   auto* raw = button.get();
   raw->setDirection(heading.empty() ? FlexDirection::Horizontal : FlexDirection::Vertical);
   raw->setAlign(heading.empty() ? FlexAlign::Center : FlexAlign::Stretch);
-  raw->setTooltip(i18n::tr("sidebar.places.item-tooltip"));
+  if (m_showTooltips) {
+    raw->setTooltip(i18n::tr("sidebar.places.item-tooltip"));
+  }
   Node* line = nullptr;
   if (heading.empty()) {
     auto rule = ui::separator({.orientation = SeparatorOrientation::HorizontalRule, .flexGrow = 1.0F});
@@ -633,7 +639,9 @@ void luciole::PlacesSidebar::addRow(
   raw->setDirection(FlexDirection::Horizontal);
   raw->label()->setFontSize(metrics.fontSize);
   raw->label()->setUseMarkup(false);
-  raw->setTooltip(locationEditText(bookmark.location));
+  if (m_showTooltips) {
+    raw->setTooltip(locationEditText(bookmark.location));
+  }
   raw->inputArea()->setTabFocusKey("place:" + bookmark.location.uri());
   raw->inputArea()->setOnKeyDown([this, bookmark, raw](const InputArea::KeyData& key) {
     if (!key.pressed) {
@@ -733,6 +741,14 @@ void luciole::PlacesSidebar::setScalePercent(int scalePercent) {
   if (std::exchange(m_scalePercent, scalePercent) != scalePercent) {
     if (m_tree) {
       m_tree->setScalePercent(m_scalePercent);
+    }
+    invalidate();
+  }
+}
+void luciole::PlacesSidebar::setShowTooltips(bool showTooltips) {
+  if (std::exchange(m_showTooltips, showTooltips) != showTooltips) {
+    if (m_tree) {
+      m_tree->setShowTooltips(m_showTooltips);
     }
     invalidate();
   }
@@ -896,6 +912,7 @@ void luciole::PlacesSidebar::rebuild() {
       m_tree = tree.get();
       tree->setCompact(m_compact);
       tree->setScalePercent(m_scalePercent);
+      tree->setShowTooltips(m_showTooltips);
       tree->open = [this](const Location& location) {
         if (m_open) {
           m_open(location);

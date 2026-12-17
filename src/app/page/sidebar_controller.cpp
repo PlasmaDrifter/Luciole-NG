@@ -88,6 +88,7 @@ void SidebarController::load(const luciole::BrowserSettings& settings) {
   m_hoverOpacity = settings.hoverOpacity;
   m_driveOrder = settings.driveOrder;
   m_showToggle = settings.showSidebarButton;
+  m_showTooltips = settings.showFileTooltips;
 }
 
 void SidebarController::applySettings(
@@ -162,6 +163,12 @@ void SidebarController::applySettings(
   }
   if (force || before.sidebarWidth != settings.sidebarWidth) {
     m_sidebarWidth = settings.sidebarWidth;
+  }
+  if (force || before.showFileTooltips != settings.showFileTooltips) {
+    m_showTooltips = settings.showFileTooltips;
+    if (m_places) {
+      m_places->setShowTooltips(m_showTooltips);
+    }
   }
   m_showToggle = settings.showSidebarButton;
   if (m_toggle) {
@@ -522,6 +529,7 @@ void SidebarController::pinFolders(std::vector<luciole::Bookmark> bookmarks, std
 std::unique_ptr<Node> SidebarController::buildPlaces() {
   auto places = std::make_unique<luciole::PlacesSidebar>(m_pins, m_drives);
   m_places = places.get();
+  places->setShowTooltips(m_showTooltips);
   configureCallbacks();
   return places;
 }

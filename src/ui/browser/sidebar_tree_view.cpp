@@ -121,6 +121,9 @@ public:
     );
   }
   std::string itemTooltip(std::size_t index) const override {
+    if (!m_owner.m_showTooltips) {
+      return {};
+    }
     const auto id = m_owner.m_model.rows()[index];
     const auto info = m_owner.m_tree.row(id);
     return locationEditText(m_owner.m_model.entry(id)->location()) + (info.status.empty() ? "" : "\n" + info.status);
@@ -289,6 +292,7 @@ void luciole::SidebarTreeView::setScalePercent(int scalePercent) {
     applyMetrics();
   }
 }
+void luciole::SidebarTreeView::setShowTooltips(bool showTooltips) { m_showTooltips = showTooltips; }
 void luciole::SidebarTreeView::setRoots(
     const PinService& pins, const std::vector<Drive>& drives, bool showRecent, bool showNetwork, bool showTrash,
     bool trashFull

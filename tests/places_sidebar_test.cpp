@@ -784,6 +784,17 @@ namespace {
     TEST_CHECK(pins.setIconColor(pins.bookmarks().front(), {}));
     waitPins(pins);
     sidebar.invalidate();
+    sidebarLabels(sidebar);
+    const auto* withTooltip = findButtonByLabel(sidebar, "Home");
+    TEST_CHECK(withTooltip != nullptr && withTooltip->inputArea()->hasTooltip());
+    sidebar.setShowTooltips(false);
+    sidebarLabels(sidebar);
+    const auto* withoutTooltip = findButtonByLabel(sidebar, "Home");
+    TEST_CHECK(withoutTooltip != nullptr && !withoutTooltip->inputArea()->hasTooltip());
+    sidebar.setShowTooltips(true);
+    sidebarLabels(sidebar);
+    const auto* restoredTooltip = findButtonByLabel(sidebar, "Home");
+    TEST_CHECK(restoredTooltip != nullptr && restoredTooltip->inputArea()->hasTooltip());
   }
 } // namespace
 

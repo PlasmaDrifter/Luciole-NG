@@ -151,6 +151,7 @@ private:
   Box* m_scrimFill = nullptr;
   Button* m_toggle = nullptr;
   bool m_showToggle = true;
+  bool m_showTooltips = true;
   bool m_sidebarTree = false;
   luciole::ViewDensity m_sidebarDensity = luciole::ViewDensity::Comfortable;
   int m_sidebarScale = 100;

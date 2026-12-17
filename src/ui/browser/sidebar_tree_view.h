@@ -22,6 +22,7 @@ namespace luciole {
     void setHighlightOpacities(double highlightOpacity, double hoverOpacity);
     void setCompact(bool compact);
     void setScalePercent(int scalePercent);
+    void setShowTooltips(bool showTooltips);
     void sync(std::optional<Location> current, bool showHidden);
     void prepare();
     void releaseLocation(const Location& root) { m_tree.releaseLocation(root); }
@@ -69,6 +70,7 @@ namespace luciole {
     std::size_t m_pinCount = 0;
     double m_highlightOpacity = 1.0, m_hoverOpacity = 1.0;
     bool m_compact = false;
+    bool m_showTooltips = true;
     int m_scalePercent = 100;
     bool m_dirty = true, m_reveal = false;
   };

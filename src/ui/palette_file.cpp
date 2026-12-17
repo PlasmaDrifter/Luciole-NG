@@ -194,8 +194,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
           .outlineVariant = hex("#acb0be"),
           .shadow = hex("#11111b"),
           .scrim = hex("#11111b"),
-          .hover = hex("#bcc0cc"),
-          .onHover = hex("#4c4f69"),
+          .hover = hex("#7287fd"),
+          .onHover = hex("#eff1f5"),
       };
     }
     return {
@@ -225,8 +225,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
         .outlineVariant = hex("#585b70"),
         .shadow = hex("#11111b"),
         .scrim = hex("#11111b"),
-        .hover = hex("#45475a"),
-        .onHover = hex("#cdd6f4"),
+        .hover = hex("#b4befe"),
+        .onHover = hex("#11111b"),
     };
   case ThemePreset::Nord:
     if (light) {
@@ -257,8 +257,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
           .outlineVariant = hex("#c0c7d4"),
           .shadow = hex("#2e3440"),
           .scrim = hex("#2e3440"),
-          .hover = hex("#d8dee9"),
-          .onHover = hex("#2e3440"),
+          .hover = hex("#5e81ac"),
+          .onHover = hex("#eceff4"),
       };
     }
     return {
@@ -288,8 +288,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
         .outlineVariant = hex("#4c566a"),
         .shadow = hex("#1b1f26"),
         .scrim = hex("#1b1f26"),
-        .hover = hex("#4c566a"),
-        .onHover = hex("#eceff4"),
+        .hover = hex("#88c0d0"),
+        .onHover = hex("#2e3440"),
     };
   case ThemePreset::Dracula:
     if (light) {
@@ -320,8 +320,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
           .outlineVariant = hex("#c5c5bd"),
           .shadow = hex("#1e1f29"),
           .scrim = hex("#1e1f29"),
-          .hover = hex("#dcd4f2"),
-          .onHover = hex("#282a36"),
+          .hover = hex("#7c52c9"),
+          .onHover = hex("#f8f8f2"),
       };
     }
     return {
@@ -351,8 +351,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
         .outlineVariant = hex("#6272a4"),
         .shadow = hex("#191a21"),
         .scrim = hex("#191a21"),
-        .hover = hex("#44475a"),
-        .onHover = hex("#f8f8f2"),
+        .hover = hex("#bd93f9"),
+        .onHover = hex("#1e1f29"),
     };
   case ThemePreset::TokyoNight:
     if (light) {
@@ -383,8 +383,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
           .outlineVariant = hex("#a8aecb"),
           .shadow = hex("#15161e"),
           .scrim = hex("#15161e"),
-          .hover = hex("#c4c8da"),
-          .onHover = hex("#1f2f5c"),
+          .hover = hex("#2e7de9"),
+          .onHover = hex("#e1e2e7"),
       };
     }
     return {
@@ -414,8 +414,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
         .outlineVariant = hex("#414868"),
         .shadow = hex("#101016"),
         .scrim = hex("#101016"),
-        .hover = hex("#292e42"),
-        .onHover = hex("#c0caf5"),
+        .hover = hex("#7aa2f7"),
+        .onHover = hex("#15161e"),
     };
   case ThemePreset::Gruvbox:
     if (light) {
@@ -446,8 +446,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
           .outlineVariant = hex("#bdae93"),
           .shadow = hex("#1d2021"),
           .scrim = hex("#1d2021"),
-          .hover = hex("#dfd0aa"),
-          .onHover = hex("#282828"),
+          .hover = hex("#af3a03"),
+          .onHover = hex("#fbf1c7"),
       };
     }
     return {
@@ -477,8 +477,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
         .outlineVariant = hex("#665c54"),
         .shadow = hex("#141617"),
         .scrim = hex("#141617"),
-        .hover = hex("#504945"),
-        .onHover = hex("#fbf1c7"),
+        .hover = hex("#fe8019"),
+        .onHover = hex("#1d2021"),
     };
   case ThemePreset::RosePine:
     if (light) {
@@ -509,8 +509,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
           .outlineVariant = hex("#cecacd"),
           .shadow = hex("#191724"),
           .scrim = hex("#191724"),
-          .hover = hex("#e6dde3"),
-          .onHover = hex("#575279"),
+          .hover = hex("#907aa9"),
+          .onHover = hex("#faf4ed"),
       };
     }
     return {
@@ -540,8 +540,8 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
         .outlineVariant = hex("#524f67"),
         .shadow = hex("#111019"),
         .scrim = hex("#111019"),
-        .hover = hex("#403d52"),
-        .onHover = hex("#e0def4"),
+        .hover = hex("#c4a7e7"),
+        .onHover = hex("#191724"),
     };
   }
   return defaultPalette(scheme);
@@ -560,7 +560,7 @@ void luciole::applyHighlightOpacities(Palette& target, double highlightOpacity, 
   target.onPrimaryContainer = blend(target.onSurface, target.onPrimaryContainer, hi);
   target.onSecondaryContainer = blend(target.onSurface, target.onSecondaryContainer, hi);
   target.hover.a *= ho;
-  target.onHover = blend(target.onSurface, target.onHover, ho);
+  target.onHover = ho < 0.55F ? target.onSurface : target.onHover;
 }
 
 Button::ButtonPalette luciole::ghostHighlightPalette(

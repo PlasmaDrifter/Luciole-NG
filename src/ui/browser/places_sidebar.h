@@ -23,6 +23,7 @@ namespace luciole {
     void setTreeEnabled(bool enabled);
     void setCompact(bool compact);
     void setScalePercent(int scalePercent);
+    void setShowTooltips(bool showTooltips);
     void setShowHidden(bool showHidden);
     void setShowDrives(bool showDrives);
     void setShowRemote(bool showRemote);
@@ -125,8 +126,8 @@ namespace luciole {
     DriveMonitor& m_drives;
     SidebarTreeView* m_tree = nullptr;
     int m_scalePercent = 100;
-    bool m_treeEnabled = false, m_compact = false, m_showHidden = false, m_showDrives = true, m_showRemote = true,
-         m_showNetwork = true, m_showTrash = true;
+    bool m_treeEnabled = false, m_compact = false, m_showTooltips = true, m_showHidden = false, m_showDrives = true,
+         m_showRemote = true, m_showNetwork = true, m_showTrash = true;
     double m_highlightOpacity = 1.0, m_hoverOpacity = 1.0;
     bool m_pollingActive = false, m_updatesDeferred = false;
     // Off until the owner knows GVfs serves recent://.

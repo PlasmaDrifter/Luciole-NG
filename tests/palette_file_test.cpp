@@ -48,6 +48,10 @@ namespace {
       const auto light = luciole::presetPalette(preset, ColorScheme::Light);
       TEST_CHECK(dark != light);
       TEST_CHECK(dark.surface != dark.onSurface && light.surface != light.onSurface);
+      if (preset != ThemePreset::Noctalia) {
+        TEST_CHECK(dark.hover == dark.primary && dark.onHover == dark.onPrimary);
+        TEST_CHECK(light.hover == light.primary && light.onHover == light.onPrimary);
+      }
     }
     auto faded = luciole::presetPalette(ThemePreset::Catppuccin, ColorScheme::Light);
     const auto base = faded;
@@ -55,7 +59,12 @@ namespace {
     TEST_CHECK(faded.primaryContainer.a < 0.26F && faded.primaryContainer.a > 0.24F);
     TEST_CHECK(faded.secondaryContainer.a < 0.26F && faded.secondaryContainer.a > 0.24F);
     TEST_CHECK(faded.hover.a < 0.41F && faded.hover.a > 0.39F);
+    TEST_CHECK(faded.onHover == base.onSurface);
     TEST_CHECK(faded.primary == base.primary);
+    auto brightHover = luciole::presetPalette(ThemePreset::Dracula, ColorScheme::Dark);
+    const auto draculaBase = brightHover;
+    luciole::applyHighlightOpacities(brightHover, 0.32, 0.63);
+    TEST_CHECK(brightHover.onHover == draculaBase.onPrimary);
     auto clear = base;
     luciole::applyHighlightOpacities(clear, 0.0, 0.0);
     TEST_CHECK(clear.primaryContainer.a == 0.0F && clear.hover.a == 0.0F);
