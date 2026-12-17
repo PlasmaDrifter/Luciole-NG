@@ -210,6 +210,7 @@ BrowserPage::BrowserPage(
       return m_folderView.folderThumbnailOverrideFor(location);
     });
     adapter->setActivationMode(m_activationMode);
+    adapter->setItemTooltipEnabled(m_savedSettings.showFileTooltips);
     adapter->setActivateCallback([this](luciole::EntryId id) {
       auto request = actionRequest(false);
       if (const auto* entry = browser().model().entry(id)) {
@@ -2569,6 +2570,14 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
     setSearchRecursive(settings.typingMode != luciole::TypingMode::Filter);
     forEachRegularAdapter([this](luciole::FileViewAdapter& adapter) { adapter.setActivationMode(m_activationMode); });
   }
+  if (force || before.showFileTooltips != settings.showFileTooltips) {
+    forEachRegularAdapter([enabled = settings.showFileTooltips](luciole::FileViewAdapter& adapter) {
+      adapter.setItemTooltipEnabled(enabled);
+    });
+    if (m_millerView != nullptr) {
+      m_millerView->showItemTooltips = settings.showFileTooltips;
+    }
+  }
   if (m_body && (force || before.backgroundOpacity != settings.backgroundOpacity)) {
     m_body->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(settings.backgroundOpacity)));
   }
@@ -3247,6 +3256,7 @@ void BrowserPage::prepareFrame(bool, bool layout) {
         && dispatcher().focusedArea() == m_list->focusArea();
     UiPhaseScope phase(UiPhase::Layout);
     m_millerView->activationMode = m_activationMode;
+    m_millerView->showItemTooltips = m_savedSettings.showFileTooltips;
     m_millerView->presentation = m_savedSettings.presentation;
     m_millerView->iconSize = m_millerIconSize;
     m_millerView->synchronize();
@@ -3877,6 +3887,7 @@ std::unique_ptr<Flex> BrowserPage::buildFilePane() {
   miller->setVisible(false);
   miller->setParticipatesInLayout(false);
   miller->setScrollLines(m_savedSettings.scrollLines);
+  miller->showItemTooltips = m_savedSettings.showFileTooltips;
   miller->modifiers = [this] { return m_connection.keyboardModifiers(); };
   miller->keyboardFocus = [this] { return showsFileCursor(); };
   miller->cut = [this](const luciole::Location& location) { return m_clipboard.isCut(location); };
@@ -4136,7 +4147,9 @@ std::pair<int, int> BrowserPage::dialogPosition(const popup_chrome::Geometry& ch
   };
 }
 
-void BrowserPage::showDialog(std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss, bool windowed) {
+void BrowserPage::showDialog(
+    std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss, bool windowed, std::string title
+) {
   auto* content = root.get();
   content->setFlexGrow(1.0F);
   closePopup();
@@ -4145,7 +4158,10 @@ void BrowserPage::showDialog(std::unique_ptr<Flex> root, DialogWidth width, Popu
   UiPhaseScope phase(UiPhase::Layout);
   const auto chrome = dialogGeometry(*content);
   if (windowed) {
-    openWindowedDialog(std::move(root), content, chrome.contentWidth, chrome.contentHeight, i18n::tr("common.settings"));
+    openWindowedDialog(
+        std::move(root), content, chrome.contentWidth, chrome.contentHeight,
+        title.empty() ? i18n::tr("common.settings") : std::move(title)
+    );
     if (!m_dialogWindow) {
       return;
     }

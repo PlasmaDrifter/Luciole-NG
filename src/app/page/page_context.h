@@ -214,7 +214,7 @@ public:
   // `dismiss` OutsideClick closes it on a click outside, like a popover.
   virtual void showDialog(
       std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit,
-      bool windowed = false
+      bool windowed = false, std::string title = {}
   ) = 0;
   // The content width a dialog of tier `width` gets in the window now; for content laid out at a fixed width.
   virtual float dialogWidth(DialogWidth width) const = 0;

@@ -342,7 +342,7 @@ private:
 
   void showDialog(
       std::unique_ptr<Flex> root, DialogWidth width, PopupDismiss dismiss = PopupDismiss::Explicit,
-      bool windowed = false
+      bool windowed = false, std::string title = {}
   ) override;
   float dialogWidth(DialogWidth width) const override;
 

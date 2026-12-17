@@ -819,7 +819,7 @@ void PropertiesController::show(
   if (m_metadataView) {
     m_metadataView->sync(m_basicFields, m_metadataWidth);
   }
-  m_page.showDialog(std::move(root), DialogWidth::Medium);
+  m_page.showDialog(std::move(root), DialogWidth::Medium, PopupDismiss::Explicit, true, i18n::tr("common.properties"));
   if (!m_page.popupSurface()) {
     close();
     return;

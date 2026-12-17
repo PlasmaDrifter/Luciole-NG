@@ -42,6 +42,7 @@ public:
   luciole::BrowsePresentation presentation;
   int iconSize = 0; // 0 keeps the density's size.
   luciole::ActivationMode activationMode = luciole::ActivationMode::DoubleClick;
+  bool showItemTooltips = true;
 
 private:
   struct ColumnView {

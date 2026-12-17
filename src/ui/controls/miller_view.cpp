@@ -362,6 +362,7 @@ void MillerView::synchronize() {
       }
     }
     view.adapter->setActivationMode(activationMode);
+    view.adapter->setItemTooltipEnabled(showItemTooltips);
     view.adapter->setColumnActive(i == m_columns.focused());
     view.adapter->setRenamingEntry(i == m_columns.focused() ? m_renamingEntry : std::nullopt);
     std::optional<luciole::EntryId> path;

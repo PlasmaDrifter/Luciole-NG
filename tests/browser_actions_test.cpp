@@ -1523,6 +1523,10 @@ namespace {
     adapter.bindDecoration(*decoration, layout);
     TEST_CHECK(decoration->visible());
     TEST_CHECK(!adapter.itemTooltip(0).empty());
+    adapter.setItemTooltipEnabled(false);
+    TEST_CHECK(adapter.itemTooltip(0).empty());
+    adapter.setItemTooltipEnabled(true);
+    TEST_CHECK(!adapter.itemTooltip(0).empty());
   }
 
   void testDiskUsageAction() {

@@ -62,6 +62,7 @@ namespace luciole {
     void setColumnActive(bool active) { m_columnActive = active; }
     void setPathEntry(std::optional<EntryId> entry) { m_pathEntry = entry; }
     void setRenamingEntry(std::optional<EntryId> entry) { m_renamingEntry = entry; }
+    void setItemTooltipEnabled(bool enabled) { m_itemTooltipEnabled = enabled; }
     // Scene bounds of `id`'s filename label when bound to a live tile. `singleLineHeight` bounds wrapped grid labels
     // to their first line so an inline single-line editor stays aligned to the top baseline.
     std::optional<LayoutRect> entryNameRect(EntryId id, float singleLineHeight = 0.0F) const;
@@ -103,6 +104,7 @@ namespace luciole {
     std::optional<bool> m_readOnly;
     bool m_folderSizes = false;
     bool m_thumbnailsEnabled = true;
+    bool m_itemTooltipEnabled = true;
     float m_gridIconSize = static_cast<float>(kDefaultGridIconSize);
     int m_rowIconSize = 0;
     DetailsColumns m_columns;
