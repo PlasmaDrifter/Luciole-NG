@@ -673,7 +673,7 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
   }
   const auto* entry = model.entry(id);
   if (entry != nullptr) {
-    const bool readOnly = luciole::entryAccess(*entry).write == false || m_readOnly == true;
+    const bool readOnly = !entry->location().isTrash() && (luciole::entryAccess(*entry).write == false || m_readOnly == true);
     const bool selected = m_columnActive && model.selection().selected.contains(id);
     // The keyboard cursor shows as a ring, over the selection fill too.
     const auto& selection = model.selection();

@@ -175,6 +175,7 @@ void luciole::FileIcon::setEmblems(bool link, bool readOnly) {
     markLayoutDirty();
   }
 }
+bool luciole::FileIcon::readOnlyEmblemVisible() const noexcept { return m_readOnlyEmblem->visible(); }
 void luciole::FileIcon::setVideoExtensionBadge(bool enabled) {
   if (m_videoExtensionBadge != enabled) {
     m_videoExtensionBadge = enabled;

@@ -18,6 +18,8 @@
 namespace luciole {
   GioPtr<GFile> gioFile(const Location& location);
   Location locationFromFile(GFile* file);
+  // Returns `location`, or resolves `standard::target-uri` when `location` is in Trash.
+  std::optional<Location> resolveBackingLocation(const Location& location, GCancellable* cancel);
   GCancellable* gioCancellable(const CancelToken& token);
 
   FileError fileError(const GError& error);

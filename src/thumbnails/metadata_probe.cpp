@@ -228,7 +228,8 @@ luciole::MetadataFields luciole::probePreviewMetadata(
     const DirectoryEntry& entry, ThumbnailOptions options, GCancellable* cancel, TimeFormat timeFormat
 ) {
   const auto location = entry.location();
-  const auto path = location.nativePath();
+  const auto backing = resolveBackingLocation(location, cancel);
+  const auto path = backing ? backing->nativePath() : std::nullopt;
   const std::string mime(entry.contentType.value_or(""));
   const bool image = mime.starts_with("image/"), media = mime.starts_with("video/") || mime.starts_with("audio/");
   const bool launcher = g_content_type_is_a(mime.c_str(), "application/x-desktop");
@@ -265,7 +266,7 @@ luciole::MetadataFields luciole::probePreviewMetadata(
     return fields;
   }
   const GioPtr<GFileInfo> filesystem(
-      g_file_query_filesystem_info(gioFile(location).get(), G_FILE_ATTRIBUTE_FILESYSTEM_REMOTE, cancel, nullptr)
+      g_file_query_filesystem_info(gioFile(*backing).get(), G_FILE_ATTRIBUTE_FILESYSTEM_REMOTE, cancel, nullptr)
   );
   if (!filesystem
       || !g_file_info_has_attribute(filesystem.get(), G_FILE_ATTRIBUTE_FILESYSTEM_REMOTE)

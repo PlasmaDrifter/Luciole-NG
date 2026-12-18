@@ -7,6 +7,7 @@
 #include "fs/gio_interop.h"
 #include "test_check.h"
 #include "ui/browser/action_shortcuts.h"
+#include "ui/browser/file_icon.h"
 #include "ui/browser/file_view.h"
 
 #include <algorithm>
@@ -1548,6 +1549,70 @@ namespace {
     TEST_CHECK(!luciole::recentAction(luciole::BrowserAction::DiskUsage));
   }
 
+  const luciole::FileIcon* findFileIcon(const Node& node) {
+    if (const auto* icon = dynamic_cast<const luciole::FileIcon*>(&node)) {
+      return icon;
+    }
+    for (const auto& child : node.children()) {
+      if (const auto* found = findFileIcon(*child)) {
+        return found;
+      }
+    }
+    return nullptr;
+  }
+
+  void testTrashReadOnlyEmblem() {
+    auto trashLocked = entry(1, "locked.png");
+    trashLocked.place = luciole::Location::fromUri("trash:///locked.png");
+    trashLocked.access.write = false;
+
+    auto localLocked = entry(2, "locked.png");
+    localLocked.access.write = false;
+
+    auto localWritable = entry(3, "writable.png");
+    localWritable.access.write = true;
+
+    luciole::DirectorySnapshot snap = snapshot();
+    snap.location = luciole::Location::trash();
+    snap.metadata.filesystem.readOnly = true;
+    snap.entries = {trashLocked, localLocked, localWritable};
+
+    luciole::FileIconCache icons;
+    luciole::ThumbnailService thumbnails;
+    for (const auto mode : {luciole::ViewMode::List, luciole::ViewMode::Grid}) {
+      luciole::BrowserController browser({}, false);
+      browser.model().applySnapshot(snap);
+      luciole::FileViewAdapter adapter(
+          browser, icons, thumbnails, mode, [] { return 0U; }, [] { return true; }
+      );
+      luciole::BrowsePresentation presentation{};
+      presentation.showEmblems = true;
+      adapter.setPresentation(presentation, true);
+      auto tile = adapter.createTile();
+      TEST_CHECK(tile != nullptr);
+
+      const auto indexOf = [&](luciole::EntryId id) {
+        const auto& rows = browser.model().rows();
+        const auto it = std::ranges::find(rows, id);
+        TEST_CHECK(it != rows.end());
+        return static_cast<std::size_t>(it - rows.begin());
+      };
+
+      adapter.bindTile(*tile, indexOf(1), false, false);
+      const auto* trashIcon = findFileIcon(*tile);
+      TEST_CHECK(trashIcon != nullptr && !trashIcon->readOnlyEmblemVisible());
+
+      adapter.bindTile(*tile, indexOf(2), false, false);
+      const auto* lockedIcon = findFileIcon(*tile);
+      TEST_CHECK(lockedIcon != nullptr && lockedIcon->readOnlyEmblemVisible());
+
+      adapter.setPresentation(presentation, false);
+      adapter.bindTile(*tile, indexOf(3), false, false);
+      const auto* writableIcon = findFileIcon(*tile);
+      TEST_CHECK(writableIcon != nullptr && !writableIcon->readOnlyEmblemVisible());
+    }
+  }
+
 } // namespace
 int main() {
   try {
@@ -1583,6 +1648,7 @@ int main() {
     testTypeahead();
     testInlineRenameHelpers();
     testDiskUsageAction();
+    testTrashReadOnlyEmblem();
     std::println("browser action checks passed");
   } catch (const std::exception& error) {
     std::println(stderr, "browser action test: {}", error.what());

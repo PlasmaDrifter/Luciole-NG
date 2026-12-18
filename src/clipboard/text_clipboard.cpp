@@ -207,6 +207,7 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
     std::function<void()> finished;
     std::optional<FilePayload> files;
     std::function<void(std::optional<DragAction>)> actionChanged = nullptr;
+    std::function<void(std::optional<DragAction>)> externalFinished = nullptr;
     std::uint32_t action = WL_DATA_DEVICE_MANAGER_DND_ACTION_NONE;
     bool accepted = false;
     DeferredFileDrag requestFiles = nullptr;
@@ -214,20 +215,28 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
     std::vector<std::shared_ptr<PipeTransfer>> pendingFiles;
     std::shared_ptr<int> lifetime = std::make_shared<int>(0);
 
+    std::optional<DragAction> selectedDragAction() const noexcept {
+      if (!accepted) {
+        return std::nullopt;
+      }
+      if (action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) {
+        return DragAction::Copy;
+      }
+      if (action == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE) {
+        return DragAction::Move;
+      }
+      if (action == WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK) {
+        return DragAction::Ask;
+      }
+      return std::nullopt;
+    }
+
     void notifyAction() const {
       if (!drag || dropped || !actionChanged) {
         return;
       }
-      std::optional<DragAction> selectedAction;
-      if (accepted && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) {
-        selectedAction = DragAction::Copy;
-      } else if (accepted && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE) {
-        selectedAction = DragAction::Move;
-      } else if (accepted && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK) {
-        selectedAction = DragAction::Ask;
-      }
       const auto callback = actionChanged;
-      callback(selectedAction);
+      callback(selectedDragAction());
     }
   };
   wl_display* display = nullptr;
@@ -397,6 +406,9 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
     dropPerformed(source);
     if (const auto found = sources.find(source); found != sources.end()) {
       found->second.wireFinished = true;
+      if (auto onWireFinished = std::exchange(found->second.externalFinished, {})) {
+        onWireFinished(found->second.selectedDragAction());
+      }
       // A receiver can finish the wire exchange while a requested export is still preparing its files.
       // Keep the request owner and its reply pipes alive until every accepted request has completed.
       if (found->second.pendingFiles.empty()) {
@@ -1089,9 +1101,10 @@ void luciole::WaylandTextClipboard::setChangedCallback(std::function<void()> cal
 bool luciole::WaylandTextClipboard::startDrag(
     FilePayload payload, wl_surface* origin, std::uint32_t pressSerial, const LoadedImageFile* image,
     std::function<void()> finished, std::optional<DragAction> forcedAction,
-    std::function<void(std::optional<DragAction>)> actionChanged
+    std::function<void(std::optional<DragAction>)> actionChanged, std::optional<FilePayload> externalPayload,
+    std::function<void(std::optional<DragAction>)> externalFinished
 ) {
-  auto bytes = encodeFilePayload(payload, kUriListMime);
+  auto bytes = encodeFilePayload(externalPayload ? *externalPayload : payload, kUriListMime);
   if (!bytes) {
     return false;
   }
@@ -1100,6 +1113,7 @@ bool luciole::WaylandTextClipboard::startDrag(
        .finished = std::move(finished),
        .files = std::move(payload),
        .actionChanged = std::move(actionChanged),
+       .externalFinished = std::move(externalFinished),
        .pendingFiles = {}},
       origin, pressSerial, image, forcedAction
   );

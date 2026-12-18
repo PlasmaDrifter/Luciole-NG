@@ -89,7 +89,7 @@ void luciole::PreviewMetadataService::show(
   state.entry = entry;
   state.options = options;
   state.timeFormat = timeFormat;
-  state.pending = entry.location().isNative();
+  state.pending = entry.location().isNative() || entry.location().isTrash();
   state.start();
 }
 void luciole::PreviewMetadataService::setChangedCallback(std::function<void()> callback) {

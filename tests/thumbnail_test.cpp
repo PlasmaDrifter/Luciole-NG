@@ -1602,6 +1602,39 @@ namespace {
       TEST_CHECK(composed.rgba.size() == 92U * 66U * 4U);
     }
   }
+  void testTrashThumbnailAcceptance() {
+    Pump pump;
+    luciole::ThumbnailService thumbnails;
+    auto options = thumbnails.options();
+    options.policy = luciole::ThumbnailPolicy::Local;
+    options.folderThumbnails = true;
+    thumbnails.setOptions(options);
+
+    luciole::DirectoryEntry trashedImage{
+        .id = 1,
+        .place = luciole::Location::fromUri("trash:///shot.png"),
+        .name = "shot.png",
+        .type = luciole::FileType::Regular,
+        .size = {},
+        .modifiedSeconds = 123456,
+        .contentType = "image/png",
+    };
+    auto imageLease = thumbnails.request(trashedImage, 128);
+    TEST_CHECK(imageLease != nullptr);
+    pump.until([&] { return imageLease->ready; });
+
+    luciole::DirectoryEntry trashedFolder{
+        .id = 2,
+        .place = luciole::Location::fromUri("trash:///album"),
+        .name = "album",
+        .type = luciole::FileType::Directory,
+        .size = {},
+        .modifiedSeconds = 123456,
+    };
+    auto folderLease = thumbnails.request(trashedFolder, 96);
+    TEST_CHECK(folderLease != nullptr);
+    pump.until([&] { return folderLease->ready; });
+  }
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1638,6 +1671,7 @@ int main(int argc, char** argv) {
     testService(fixture);
     testNetworkFilesystemPolicy(fixture);
     testFolderCollageThumbnails(fixture);
+    testTrashThumbnailAcceptance();
     std::println("thumbnail checks passed");
     return 0;
   } catch (const std::exception& error) {

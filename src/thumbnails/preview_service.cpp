@@ -45,12 +45,13 @@ namespace {
   TextResult readText(const luciole::DirectoryEntry& entry, GCancellable* cancel) {
     using namespace luciole;
     const auto location = entry.location();
-    const auto path = location.nativePath();
+    const auto backing = resolveBackingLocation(location, cancel);
+    const auto path = backing ? backing->nativePath() : std::nullopt;
     if (!path) {
       return {{}, i18n::tr("preview.status.remote-file")};
     }
     const GioPtr<GFileInfo> fs(
-        g_file_query_filesystem_info(gioFile(location).get(), G_FILE_ATTRIBUTE_FILESYSTEM_REMOTE, cancel, nullptr)
+        g_file_query_filesystem_info(gioFile(*backing).get(), G_FILE_ATTRIBUTE_FILESYSTEM_REMOTE, cancel, nullptr)
     );
     if (!fs
         || !g_file_info_has_attribute(fs.get(), G_FILE_ATTRIBUTE_FILESYSTEM_REMOTE)

@@ -123,7 +123,9 @@ namespace {
   ) {
     using namespace luciole;
     LoadResult result;
-    const auto native = source.location().nativePath();
+    const auto location = source.location();
+    const auto backing = resolveBackingLocation(location, cancel);
+    const auto native = backing ? backing->nativePath() : std::nullopt;
     if (!native || !options.folderThumbnails || options.policy == ThumbnailPolicy::Never || g_cancellable_is_cancelled(cancel)) {
       return result;
     }
@@ -135,7 +137,6 @@ namespace {
       return result;
     }
     ThumbnailStore store;
-    const auto location = source.location();
     const auto dirStamp = stamp(dirStat);
     const auto relative = std::filesystem::path(*native).lexically_relative(store.root());
     const bool insideCache = !relative.empty() && *relative.begin() != "..";
@@ -243,9 +244,10 @@ namespace {
     }
     ThumbnailStore store;
     const auto location = source.location();
-    const auto native = location.nativePath();
+    const auto backing = resolveBackingLocation(location, cancel);
+    const auto native = backing ? backing->nativePath() : std::nullopt;
     if (!native) {
-      if (options.policy == ThumbnailPolicy::All && source.modifiedSeconds) {
+      if (!location.isTrash() && options.policy == ThumbnailPolicy::All && source.modifiedSeconds) {
         if (auto cached = store.read(
                 location.uri(), side, *source.modifiedSeconds, source.size, {}, purpose == ThumbnailPurpose::Thumbnail
             );
@@ -859,14 +861,14 @@ std::shared_ptr<const luciole::FileIconImage> luciole::ThumbnailService::request
   const bool folderThumb = allowFolderThumb
       && purpose == ThumbnailPurpose::Thumbnail
       && source.type == luciole::FileType::Directory
-      && location.nativePath().has_value();
+      && (location.nativePath().has_value() || location.isTrash());
   if (policy == ThumbnailPolicy::Never
       || state.clearing
       || (!regularThumb && !folderThumb)
       || source.symlink
       || !source.modifiedSeconds
       || privateUri(location.uri())
-      || (policy == ThumbnailPolicy::Local && !location.nativePath())) {
+      || (policy == ThumbnailPolicy::Local && !location.nativePath() && !location.isTrash())) {
     return {};
   }
   const int side = pixelSizeClass(

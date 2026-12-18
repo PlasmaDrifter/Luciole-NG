@@ -11,6 +11,7 @@
 #include "browser/places.h"
 #include "config/settings.h"
 #include "cursor-shape-v1-client-protocol.h"
+#include "fs/gio_interop.h"
 #include "operations/trash_item.h"
 #include "platform/desktop_integration.h"
 #include "render/animation/animation_manager.h"
@@ -30,6 +31,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 
 namespace {
@@ -62,6 +64,43 @@ namespace {
   // How far the pointer may drift while resting; moving further starts the wait again, and after a folder opened,
   // nothing else opens until the pointer moved this far.
   constexpr float kSpringStillDistance = 6.0F;
+
+  struct ExternalTrashDrag {
+    std::optional<luciole::FilePayload> payload;
+    std::vector<std::filesystem::path> trashFiles;
+  };
+
+  ExternalTrashDrag resolveExternalTrashDrag(const luciole::FilePayload& payload) {
+    if (std::ranges::none_of(payload.locations, [](const auto& location) { return location.isTrash(); })) {
+      return {};
+    }
+    luciole::FilePayload external;
+    external.cut = payload.cut;
+    external.locations.reserve(payload.locations.size());
+    std::vector<std::filesystem::path> trashFiles;
+    for (const auto& location : payload.locations) {
+      if (!location.isTrash()) {
+        external.locations.push_back(location);
+        continue;
+      }
+      const luciole::GioPtr<GFileInfo> info(g_file_query_info(
+          luciole::gioFile(location).get(), G_FILE_ATTRIBUTE_STANDARD_TARGET_URI, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+          nullptr, nullptr
+      ));
+      const char* targetUri = info ? g_file_info_get_attribute_string(info.get(), G_FILE_ATTRIBUTE_STANDARD_TARGET_URI)
+                                   : nullptr;
+      if (targetUri && *targetUri) {
+        auto resolved = luciole::Location::fromUri(targetUri);
+        if (auto path = resolved.nativePath()) {
+          external.locations.push_back(std::move(resolved));
+          trashFiles.push_back(std::move(*path));
+          continue;
+        }
+      }
+      external.locations.push_back(location);
+    }
+    return {.payload = std::move(external), .trashFiles = std::move(trashFiles)};
+  }
 } // namespace
 
 DragDropController::DragDropController(
@@ -670,6 +709,7 @@ void DragDropController::startFileDrag(const std::vector<luciole::EntryId>& ids)
   for (const auto& target : m_drag->entries) {
     payload.locations.push_back(target.location);
   }
+  auto externalTrash = resolveExternalTrashDrag(payload);
   const std::weak_ptr<int> lifetime = m_lifetime;
   const auto cursorSerial = m_connection.extension<luciole::DesktopIntegration>().pointerEnterSerial();
   m_systemDrag = m_page.clipboard().startDrag(
@@ -696,6 +736,21 @@ void DragDropController::startFileDrag(const std::vector<luciole::EntryId>& ids)
               : action == luciole::DragAction::Ask               ? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CONTEXT_MENU
                                                                  : WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NO_DROP;
           m_connection.extension<luciole::DesktopIntegration>().setCursorShape(cursorSerial, shape);
+        }
+      },
+      std::move(externalTrash.payload),
+      [trashFiles = std::move(externalTrash.trashFiles)](std::optional<luciole::DragAction> action) {
+        if (action && *action != luciole::DragAction::Move) {
+          return;
+        }
+        for (const auto& path : trashFiles) {
+          std::error_code ec;
+          if (path.parent_path().filename() == "files"
+              && !std::filesystem::exists(path, ec)
+              && !std::filesystem::is_symlink(path, ec)) {
+            const auto infoPath = path.parent_path().parent_path() / "info" / (path.filename().string() + ".trashinfo");
+            std::filesystem::remove(infoPath, ec);
+          }
         }
       }
   );

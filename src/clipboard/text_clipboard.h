@@ -72,7 +72,9 @@ namespace luciole {
     bool startDrag(
         FilePayload payload, wl_surface* origin, std::uint32_t pressSerial, const LoadedImageFile* image,
         std::function<void()> finished, std::optional<DragAction> forcedAction,
-        std::function<void(std::optional<DragAction>)> actionChanged
+        std::function<void(std::optional<DragAction>)> actionChanged,
+        std::optional<FilePayload> externalPayload = std::nullopt,
+        std::function<void(std::optional<DragAction>)> externalFinished = {}
     );
     // The drag starts with the press serial; URI data can be prepared asynchronously on demand.
     bool startDeferredDrag(

@@ -2,6 +2,8 @@
 
 #include "i18n/i18n.h"
 
+#include <stdexcept>
+
 luciole::FileError luciole::fileError(const GError& error) {
   using Kind = FileErrorKind;
   auto kind = Kind::Other;
@@ -138,4 +140,27 @@ std::optional<std::uint64_t> luciole::infoUint64(GFileInfo* info, const char* at
 bool luciole::readIsSymlink(GFileInfo* info) {
   return infoUint32(info, G_FILE_ATTRIBUTE_STANDARD_TYPE) == std::uint32_t{G_FILE_TYPE_SYMBOLIC_LINK}
   || infoBoolean(info, G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK).value_or(false);
+}
+
+std::optional<luciole::Location> luciole::resolveBackingLocation(const Location& location, GCancellable* cancel) {
+  if (!location.isTrash()) {
+    return location;
+  }
+  const GioPtr<GFileInfo> info(g_file_query_info(
+      gioFile(location).get(), G_FILE_ATTRIBUTE_STANDARD_TARGET_URI, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancel,
+      nullptr
+  ));
+  const char* target = info ? infoString(info.get(), G_FILE_ATTRIBUTE_STANDARD_TARGET_URI) : nullptr;
+  if (target == nullptr) {
+    return std::nullopt;
+  }
+  try {
+    auto resolved = Location::fromUri(target);
+    if (resolved.isTrash()) {
+      return std::nullopt;
+    }
+    return resolved;
+  } catch (const std::invalid_argument&) {
+    return std::nullopt;
+  }
 }

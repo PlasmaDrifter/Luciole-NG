@@ -19,6 +19,7 @@ namespace luciole {
     FileIcon(FileIconCache& cache, float size, ThumbnailService* thumbnails = nullptr);
     void bindFile(const DirectoryEntry& entry, ColorSpec foreground);
     void setEmblems(bool link, bool readOnly);
+    bool readOnlyEmblemVisible() const noexcept;
     void setVideoExtensionBadge(bool enabled);
     void setLandscapeThumbnailScale(int percent);
     void setThumbnailsEnabled(bool enabled);

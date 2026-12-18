@@ -352,6 +352,20 @@ namespace {
           std::move(request), m_surface, m_serial, nullptr, std::move(finished), {}, std::move(retired)
       );
     }
+    bool beginExternalDrag(
+        FilePayload payload, std::function<void()> finished, std::optional<DragAction> forcedAction,
+        std::optional<FilePayload> externalPayload, std::function<void(std::optional<DragAction>)> externalFinished
+    ) {
+      return m_clipboard->startDrag(
+          std::move(payload), m_surface, m_serial, nullptr, std::move(finished), forcedAction, {},
+          std::move(externalPayload), std::move(externalFinished)
+      );
+    }
+    void sendOutgoingTargetAndAction(const char* mime, std::uint32_t action) {
+      TEST_CHECK(m_dragSource);
+      wl_data_source_send_target(m_dragSource, mime);
+      wl_data_source_send_action(m_dragSource, action);
+    }
     bool outgoingDrag() const { return m_dragSource != nullptr; }
     void checkOutgoingDrag() const {
       TEST_CHECK(m_dragSource && m_dragSerial == m_serial);
@@ -1057,6 +1071,29 @@ namespace {
       }
     }
   }
+  void testExternalTrashDragPayload() {
+    ClipboardPeer peer;
+    unsigned finished = 0;
+    std::optional<DragAction> wireAction;
+    const FilePayload internal{{Location::fromUri("trash:///item.png")}, false};
+    const FilePayload external{{Location::fromPath("/tmp/luciole-trash/files/item.png")}, false};
+    TEST_CHECK(peer.beginExternalDrag(
+        internal, [&] { ++finished; }, DragAction::Move, external, [&](std::optional<DragAction> action) {
+          wireAction = action;
+        }
+    ));
+    peer.until([&] { return peer.outgoingDrag(); });
+    TEST_CHECK(peer.clipboard().dragFiles() != nullptr);
+    TEST_CHECK(peer.clipboard().dragFiles()->locations == internal.locations);
+    const auto fd = peer.requestDragData();
+    const auto expected = encodeFilePayload(external, kUriListMime);
+    TEST_CHECK(expected && peer.readDragData(fd) == *expected);
+    peer.sendOutgoingTargetAndAction(kUriListMime.data(), WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE);
+    peer.performOutgoingDrop();
+    peer.finishOutgoingDrop();
+    peer.until([&] { return !peer.outgoingDrag() && finished == 1 && wireAction.has_value(); });
+    TEST_CHECK(*wireAction == DragAction::Move);
+  }
 } // namespace
 int main() {
   try {
@@ -1073,6 +1110,7 @@ int main() {
     testReplacement(false);
     testReplacement(true);
     testForeignOfferIdentity();
+    testExternalTrashDragPayload();
     std::println("clipboard wire tests passed");
     return 0;
   } catch (const std::exception& error) {
