@@ -129,18 +129,18 @@ BrowserPage::BrowserPage(
   if (m_preferences.settings()) {
     m_savedSettings = m_preferences.settings()->browser;
   }
-  const auto gridFound = std::ranges::find(luciole::kGridIconSizes, m_savedSettings.gridIconSize);
+  const auto gridFound = std::ranges::find(luciole::kGridIconSizes, settings.gridIconSize);
   m_gridZoom = gridFound != luciole::kGridIconSizes.end()
       ? static_cast<std::size_t>(gridFound - luciole::kGridIconSizes.begin())
       : 0UZ;
-  browser().setViewDefaults(m_savedSettings.viewMode, m_savedSettings.gridIconSize, m_savedSettings.listIconSize);
+  browser().setViewDefaults(settings.viewMode, settings.gridIconSize, settings.listIconSize);
   m_browser.setFolderViews(m_folderViews);
-  m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(m_savedSettings.folderSizeLimit));
-  m_browser.setFolderSizeEnabled(m_savedSettings.calculateFolderSizes);
-  m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(m_savedSettings.folderSizeLimit));
-  m_preview.setTimeFormat(m_savedSettings.presentation.timeFormat);
-  m_listIconSize = m_savedSettings.listIconSize;
-  m_millerIconSize = m_savedSettings.millerIconSize;
+  m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
+  m_browser.setFolderSizeEnabled(settings.calculateFolderSizes);
+  m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
+  m_preview.setTimeFormat(settings.presentation.timeFormat);
+  m_listIconSize = settings.listIconSize;
+  m_millerIconSize = settings.millerIconSize;
   m_preview.setChangedCallback([this] {
     m_surface->requestLayout();
     if (auto* host = popupHost()) {
@@ -4175,10 +4175,14 @@ popup_chrome::Geometry BrowserPage::dialogGeometry(Flex& content) {
   LayoutConstraints constraints;
   constraints.setExactWidth(width);
   const float availableHeight = static_cast<float>(m_surface->height()) - kDialogMargin * 2.0F;
-  const float maxHeight = m_activePopup.kind() == ActivePopup::Kind::Properties
-      ? std::min(560.0F, availableHeight)
-      : availableHeight;
-  const float height = std::ceil(std::max(1.0F, std::min(content.measure(renderer, constraints).height, maxHeight)));
+  const bool fixedProperties = m_activePopup.kind() == ActivePopup::Kind::Properties;
+  const float height = std::ceil(
+      std::max(
+          1.0F,
+          fixedProperties ? std::min(560.0F, availableHeight)
+                          : std::min(content.measure(renderer, constraints).height, availableHeight)
+      )
+  );
   return popup_chrome::computeGeometry(width, height, kDialogShadow, Style::popupShadowsEnabled());
 }
 
@@ -4203,7 +4207,11 @@ void BrowserPage::showDialog(
   UiPhaseScope phase(UiPhase::Layout);
   const auto chrome = dialogGeometry(*content);
   if (windowed) {
-    openWindowedDialog(std::move(root), content, chrome.contentWidth, chrome.contentHeight, std::move(title));
+    const float availableHeight = static_cast<float>(m_surface->height()) - kDialogMargin * 2.0F;
+    const auto initialHeight = width == DialogWidth::Medium && title == i18n::tr("common.properties")
+        ? static_cast<std::uint32_t>(std::ceil(std::max(1.0F, std::min(560.0F, availableHeight))))
+        : chrome.contentHeight;
+    openWindowedDialog(std::move(root), content, chrome.contentWidth, initialHeight, std::move(title));
     if (!m_dialogWindow) {
       return;
     }

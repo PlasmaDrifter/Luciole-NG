@@ -408,7 +408,11 @@ bool DetailsHeaderController::layoutColumns(bool miller) {
   // The header remains laid out when the file grid is hidden for an empty
   // folder or an error. Do not derive its width from that stale grid.
   const float viewport = list ? m_detailsHeaderViewport->width() : fileList->scrollView().contentViewportWidth(true);
-  const auto columns = luciole::DetailsColumns::forWidth(viewport, m_columnVisibility, m_columnWidths);
+  auto requestedWidths = m_columnWidths;
+  if (m_page.choosing()) {
+    requestedWidths[0] = 0;
+  }
+  const auto columns = luciole::DetailsColumns::forWidth(viewport, m_columnVisibility, requestedWidths);
   const bool columnsChanged = columns != m_detailsColumns;
   m_detailsColumns = columns;
   m_viewport = viewport;
