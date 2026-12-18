@@ -33,19 +33,44 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 
 ## What's Changed in Luciole-NG
 
-- **Built-in theme presets:** Choose from Noctalia (default, follows `colors.toml`), Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, and Rose Pine in Dark or Light mode (`Settings -> Appearance -> Theme`).
-- **Highlight and hover opacity sliders:** Adjust selection highlight opacity across folders, sidebar rows, and tabs alongside hover highlight opacity (`Settings -> Appearance -> Theme`).
-- **Per-folder view memory:** View mode, sort settings, and separate `grid_icon_size` / `list_icon_size` preferences can be saved per folder in `folder_views.toml` (`Settings -> Appearance -> Remember folder views`, enabled by default).
-- **Dolphin-style folder preview collages:** Folder icons render up to 4 nested file thumbnails in a 2x2 collage (`Settings -> Thumbnails -> Folder Thumbnails`, enabled by default), while still respecting explicit existing custom folder icon files.
-- **Location-bar-aligned tabs:** Aligns the left edge of tabs in the top tab strip with the left edge of the Location bar (`Settings -> Appearance -> Align tabs to location bar`, enabled by default).
-- **Hideable Trash entry in sidebar:** Toggle Trash visibility from `Settings -> Appearance -> Show Trash` or directly via right-click -> **Hide Trash** in the Places sidebar.
-- **Custom sidebar folder icon colors:** Assign preset hex colors to pinned Places bookmarks via right-click -> **Icon Color** or the color swatches in **Change Icon...**, persisted in `state.toml`.
-- **Dolphin-style Compact view:** Switch between Grid, Compact (`Ctrl+4`), List, and Columns views from the toolbar or keyboard; Compact view flows items top-to-bottom across horizontally scrolling variable-width columns sized to filenames with vertical wheel horizontal scrolling.
-- **Per-folder recursive view menu:** Right-click any folder (or empty view background) and use **Folder View -> This Folder** or **Folder & Subfolders** to apply Grid, Compact, or List view to a folder or recursively across its subtree.
-- **Drag-to-reorder sidebar drives:** Drag drives within their Places sidebar sections (`Devices`, `Removable`, `Remote`) to customize display order, persisted in `config.toml` (`drive_order`).
-- **Configurable scroll lines:** Set mouse-wheel lines scrolled per notch (`1` to `12`, default `2`) under `Settings -> Views`.
-- **Reordered toolbar with Show Hidden toggle:** Action buttons (`New Folder`, `Empty Trash`, `Sort`, `View` switch including Compact, `Show Hidden`) sit to the left of the Location bar, keeping `Search`, `Operations`, and the application menu button (`...`) on the right.
-- **Ocean Teal folder icon:** Custom minimalist folder icon (`assets/icons/dev.noctalia.luciole.svg`) with local `./install.sh` release installer.
+- Built-in theme presets (Noctalia, Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rose Pine)
+- Highlight opacity slider
+- Hover opacity slider with unified preset hover brightness and text contrast
+- Frameless window mode by default (use_ssd = false)
+- Location-bar-aligned tabs
+- Windowed Settings dialog
+- Windowed Properties dialog
+- Reset All Settings button moved to bottom of settings sidebar
+- Compact horizontal view (Ctrl+4)
+- Per-folder view memory (remember_folder_views, separate Grid and List icon sizes)
+- Per-folder context menu (Folder View -> This Folder / Folder & Subfolders)
+- Landscape Thumbnail Size setting (100%-175%)
+- Configurable scroll lines setting (1-12)
+- Rubber-band drag selection from empty row and tile areas
+- 2x2 folder thumbnail collages
+- Per-folder Folder Thumbnails and Show Thumbnails toggles (with ancestor inheritance)
+- Background folder thumbnail pre-caching (up to 2500 entries)
+- Silent Refresh without thumbnail flickering
+- 256 px thumbnail cap and cache reuse at larger grid sizes
+- Thumbnail cache limit raised to 16384 MiB (16 GB)
+- SAR/DAR-aware video thumbnail aspect ratio
+- 10-second initial video thumbnail sampling
+- Video filmstrip toggle
+- Video extension badge overlay
+- File Hover Overlay toggle (show_file_tooltips) across all views and sidebar items
+- Reordered toolbar layout
+- Show Hidden toolbar button
+- Refresh toolbar button
+- Split View toolbar button
+- Back and Forward toolbar visibility toggles
+- Direct Copy Location context menu action
+- External Wayland drop Move Here / Copy Here fix
+- Hideable Trash entry in Places sidebar
+- Custom sidebar bookmark icon colors
+- Draggable drive reordering in Places sidebar
+- Sidebar density and scale settings
+- Remote section above Drives with Show Remote toggle
+- Faster local drive opening and delayed loading notice
 
 ## Core Features (from Upstream)
 
