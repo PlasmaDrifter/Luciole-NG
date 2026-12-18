@@ -455,6 +455,8 @@ namespace {
       describe(P::ContextMenuIcons, "context_menu_icons", [](S& s) -> auto& { return s.contextMenuIcons; }),
       describe(P::ShowCloseButtons, "show_close_buttons", [](S& s) -> auto& { return s.showCloseButtons; }),
       describe(P::ShowSidebarButton, "show_sidebar_button", [](S& s) -> auto& { return s.showSidebarButton; }),
+      describe(P::ShowBackButton, "show_back_button", [](S& s) -> auto& { return s.showBackButton; }),
+      describe(P::ShowForwardButton, "show_forward_button", [](S& s) -> auto& { return s.showForwardButton; }),
       describe(P::ShowParentButton, "show_parent_button", [](S& s) -> auto& { return s.showParentButton; }),
       describe(P::ShowSearchField, "show_search_field", [](S& s) -> auto& { return s.showSearchField; }),
       describe(P::ShowNewFolderButton, "show_new_folder_button", [](S& s) -> auto& { return s.showNewFolderButton; }),

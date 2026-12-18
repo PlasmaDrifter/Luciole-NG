@@ -1084,6 +1084,8 @@ namespace {
     const auto& defaults = config.settings().browser;
     TEST_CHECK(
         defaults.showSidebarButton
+        && defaults.showBackButton
+        && defaults.showForwardButton
         && defaults.showParentButton
         && defaults.showSearchField
         && defaults.showNewFolderButton
@@ -1094,7 +1096,8 @@ namespace {
     );
     fixture.write(
         "config.toml",
-        "[browser]\nshow_sidebar_button = false\nshow_parent_button = false\nshow_search_field = false\n"
+        "[browser]\nshow_sidebar_button = false\nshow_back_button = false\nshow_forward_button = false\n"
+        "show_parent_button = false\nshow_search_field = false\n"
         "show_new_folder_button = false\nshow_sort_button = false\nshow_view_switch = false\n"
         "show_hidden_button = false\noperations_button = \"busy\"\n"
     );
@@ -1102,6 +1105,8 @@ namespace {
     const auto& hidden = config.settings().browser;
     TEST_CHECK(
         !hidden.showSidebarButton
+        && !hidden.showBackButton
+        && !hidden.showForwardButton
         && !hidden.showParentButton
         && !hidden.showSearchField
         && !hidden.showNewFolderButton

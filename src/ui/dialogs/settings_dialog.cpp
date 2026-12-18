@@ -759,6 +759,8 @@ void SettingsDialog::addToolbar() {
   using P = luciole::BrowserPreference;
   card(i18n::tr("settings.card.toolbar"));
   addBool(P::ShowSidebarButton, i18n::tr("settings.sidebar-button.label"), i18n::tr("settings.sidebar-button.hint"));
+  addBool(P::ShowBackButton, i18n::tr("settings.back-button.label"), i18n::tr("settings.back-button.hint"));
+  addBool(P::ShowForwardButton, i18n::tr("settings.forward-button.label"), i18n::tr("settings.forward-button.hint"));
   addBool(P::ShowParentButton, i18n::tr("settings.parent-button.label"), i18n::tr("settings.parent-button.hint"));
   addBool(P::ShowSearchField, i18n::tr("settings.search-field.label"), i18n::tr("settings.search-field.hint"));
   addBool(

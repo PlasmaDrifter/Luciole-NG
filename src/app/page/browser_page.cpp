@@ -2648,8 +2648,10 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
 }
 
 void BrowserPage::showToolbarButtons() {
-  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 7>{
-           {{m_up, m_savedSettings.showParentButton},
+  for (const auto& [node, show] : std::array<std::pair<Node*, bool>, 9>{
+           {{m_back, m_savedSettings.showBackButton},
+            {m_forward, m_savedSettings.showForwardButton},
+            {m_up, m_savedSettings.showParentButton},
             {m_newFolderButton, choosing() || m_savedSettings.showNewFolderButton},
             {m_sortButton, m_savedSettings.showSortButton},
             {m_viewSwitch, m_savedSettings.showViewSwitch},
@@ -3675,6 +3677,8 @@ std::unique_ptr<Flex> BrowserPage::buildToolbar() {
            .glyphSize = Style::baseGlyphSize,
            .variant = ButtonVariant::Ghost,
            .tooltip = luciole::shortcutTooltip(i18n::tr("common.back"), Action::Back),
+           .visible = m_savedSettings.showBackButton,
+           .participatesInLayout = m_savedSettings.showBackButton,
            .onClick = [this] { dispatchAction(Action::Back); }}
       ),
       ui::button(
@@ -3683,6 +3687,8 @@ std::unique_ptr<Flex> BrowserPage::buildToolbar() {
            .glyphSize = Style::baseGlyphSize,
            .variant = ButtonVariant::Ghost,
            .tooltip = luciole::shortcutTooltip(i18n::tr("common.forward"), Action::Forward),
+           .visible = m_savedSettings.showForwardButton,
+           .participatesInLayout = m_savedSettings.showForwardButton,
            .onClick = [this] { dispatchAction(Action::Forward); }}
       ),
       ui::button(

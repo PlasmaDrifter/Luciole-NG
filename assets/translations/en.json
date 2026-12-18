@@ -77,6 +77,7 @@
     "menu": {
       "add-heading": "Add Heading…",
       "add-separator": "Add Separator Below",
+      "back-button": "Back Button",
       "change-icon": "Change Icon…",
       "close-pane": "Close Pane",
       "close-window": "Close Window",
@@ -86,6 +87,7 @@
       "folder-and-subfolders": "Folder & Subfolders",
       "folder-thumbnails": "Folder Thumbnails",
       "folder-view": "Folder View",
+      "forward-button": "Forward Button",
       "hidden-button": "Show Hidden Button",
       "refresh-button": "Refresh Button",
       "hide-network": "Hide Network",
@@ -1880,6 +1882,10 @@
       "hint": "Start the tab bar aligned with the location bar",
       "label": "Align Tabs to Location Bar"
     },
+    "back-button": {
+      "hint": "Alt+Left or mouse back still goes back",
+      "label": "Back Button"
+    },
     "browse-archives": {
       "hint": "Otherwise Open uses the default application; Browse Archive stays in the context menu",
       "label": "Browse Archives in Luciole"
@@ -2037,6 +2043,10 @@
     "folders-first": {
       "hint": "Folders, and links to them, before files",
       "label": "Folders First"
+    },
+    "forward-button": {
+      "hint": "Alt+Right or mouse forward still goes forward",
+      "label": "Forward Button"
     },
     "full-path": {
       "hint": "Use an editable path in the location bar",
