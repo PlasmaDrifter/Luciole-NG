@@ -555,7 +555,9 @@ namespace luciole::transfer {
         m_room.notify_all();
         try {
           if (!m_work.stopCopies) {
-            copyFile(job.from, job.file->name, job.to, job.file->name, job.file->metadata, m_work, buffer);
+            copyFile(
+                job.from, job.file->name, job.to, m_work.target(job.file->name), job.file->metadata, m_work, buffer
+            );
           }
         } catch (...) {
           const std::scoped_lock lock(m_mutex);
@@ -592,6 +594,26 @@ namespace luciole::transfer {
       : token(std::move(cancel)), bytes(copied), buffer(128 * 1024) {}
   CopyWork::~CopyWork() = default;
 
+  std::string CopyWork::target(const std::string& name) const {
+    if (!portableNames) {
+      return name;
+    }
+    // Same rewrite as Nautilus: forbidden and control characters and a final dot become '_', trailing spaces go.
+    std::string result = name;
+    for (auto& c : result) {
+      if (static_cast<unsigned char>(c) < 32 || std::string_view("\\:*?\"<>|").contains(c)) {
+        c = '_';
+      }
+    }
+    if (result.find_first_not_of(' ') != std::string::npos) {
+      result.erase(result.find_last_not_of(' ') + 1);
+    }
+    if (result.ends_with('.')) {
+      result.back() = '_';
+    }
+    return result;
+  }
+
   namespace {
     // One parallel folder copy: this thread walks the source, creates folders and links, and queues regular files
     // for the pool. It owns every folder descriptor, so none closes while a queued or running copy uses it.
@@ -620,7 +642,7 @@ namespace luciole::transfer {
             auto& child = tree.children[i];
             child.name = std::move(names[i]);
             child.metadata = info(folder.input.get(), child.name);
-            walk(folder.input.get(), folder.output.get(), child.name, child, depth + 1);
+            walk(folder.input.get(), folder.output.get(), m_work.target(child.name), child, depth + 1);
           }
           m_walked.push_back(&folder);
           if (m_walked.size() >= kFolderBatch) {
@@ -704,7 +726,9 @@ namespace luciole::transfer {
       requireUnchanged(source, statFd(input.get()));
       auto output = makeFolder(to, target, published);
       for (const auto& child : children(input.get())) {
-        tree.children.push_back(copyTree(input.get(), child, output.get(), child, work, depth + 1, published));
+        tree.children.push_back(
+            copyTree(input.get(), child, output.get(), work.target(child), work, depth + 1, published)
+        );
       }
       finishFolder(input.get(), output.get(), source, work);
       if (published && !sameIdentity(statFd(output.get()), info(to, target))) {
@@ -744,9 +768,11 @@ namespace luciole::transfer {
           fail("transfer.copy.clean-temp-folder");
         }
         for (auto& child : tree.children) {
-          linkEntry(input.get(), child.name, output.get(), child.name, child, work, published);
+          const auto childTarget = work.target(child.name);
+          linkEntry(input.get(), childTarget, output.get(), childTarget, child, work, published);
         }
         preserveMetadata(input.get(), output.get(), staged, work);
+        tree.name = target;
         tree.metadata = statFd(output.get());
         requireUnchanged(tree.metadata, info(to, target));
         return;
@@ -759,6 +785,7 @@ namespace luciole::transfer {
       if (::unlinkat(from, name.c_str(), 0) != 0) {
         fail("transfer.copy.clean-temp-item");
       }
+      tree.name = target;
       tree.metadata = info(to, target);
       if (!sameRenamedRevision(staged, tree.metadata)) {
         throwFileError(FileErrorKind::Changed, i18n::tr("transfer.staging.destination-changed"));
@@ -770,7 +797,6 @@ namespace luciole::transfer {
   void
   linkStagedCopy(int stage, int destination, const std::string& target, Tree& tree, CopyWork& work, bool& published) {
     linkEntry(stage, "item", destination, target, tree, work, published);
-    tree.name = target;
     verifyTree(destination, tree, work);
   }
 

@@ -2,6 +2,7 @@
 #include "fs/atomic_file.h"
 #include "operations/create_service.h"
 #include "operations/rename_service.h"
+#include "operations/transfer_copy.h"
 #include "operations/transfer_service.h"
 #include "operations/transfer_writeback.h"
 #include "test_check.h"
@@ -209,6 +210,13 @@ namespace {
       pump.until([&] { return !transfer.busy(); });
       TEST_CHECK(fs::is_empty(destination));
     };
+    // NTFS refuses Windows-invalid names, so they are rewritten at every depth, as Nautilus does.
+    const auto invalid = f.root / "02:11";
+    fs::create_directories(invalid / "sub?");
+    std::ofstream(invalid / "sub?/a<b>.") << "payload";
+    copy(invalid);
+    TEST_CHECK(read(destination / "02_11/sub_/a_b__") == "payload");
+    undo();
     copy(source);
     const auto target = destination / "efi.zip";
     TEST_CHECK(read(target) == "incoming" && !fs::equivalent(source, target) && fs::hard_link_count(target) == 1);
@@ -244,6 +252,17 @@ namespace {
     TEST_CHECK(read(source) == "incoming");
   }
 
+  void testPortableNames() {
+    std::atomic<std::uint64_t> bytes{0};
+    luciole::transfer::CopyWork work({}, bytes);
+    TEST_CHECK(work.target("a:b. ") == "a:b. ");
+    work.portableNames = true;
+    TEST_CHECK(work.target("a:b. ") == "a_b_");
+    TEST_CHECK(work.target("x\t|\"*\\") == "x_____");
+    TEST_CHECK(work.target("   ") == "   ");
+    TEST_CHECK(work.target("plain.txt") == "plain.txt");
+  }
+
   void testPrivateFileCreation() {
     Fixture f;
     const auto path = f.root / "settings.toml";
@@ -265,6 +284,7 @@ int main() {
       testTransfer(pump, action, false);
       testTransfer(pump, action, true);
     }
+    testPortableNames();
     testPrivateFileCreation();
     std::println("rename refusal checks passed");
     return 0;

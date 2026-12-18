@@ -148,7 +148,7 @@ namespace luciole::transfer {
         const auto folder = directory(parent, name);
         output.children.reserve(source.children.size());
         for (const auto& child : source.children) {
-          output.children.push_back(captureOutput(folder.get(), child.name, child, work));
+          output.children.push_back(captureOutput(folder.get(), work.target(child.name), child, work));
         }
       }
       return output;
@@ -436,7 +436,8 @@ namespace luciole::transfer {
         }
         const bool sameFolder = prepared.sameFolder;
         Writeback::Volume* volume = nullptr;
-        std::string target = work.exactTarget && node.depth == 0 ? *work.exactTarget->basename() : source.name;
+        std::string target =
+            work.exactTarget && node.depth == 0 ? *work.exactTarget->basename() : work.target(source.name);
         bool keepBoth = sameFolder && !work.exactTarget, merging = false, forcePrompt = false;
         std::uint64_t number = 0;
         std::optional<struct stat> replace;
@@ -694,8 +695,9 @@ namespace luciole::transfer {
       }
       using enum TransferOutcome;
       auto& source = node.source;
+      const auto existingName = work.target(source.name);
       TransferResult result{source.location};
-      result.destination = node.destination->location.child(source.name);
+      result.destination = node.destination->location.child(existingName);
       bool finishedChildren = false;
       try {
         work.check();
@@ -708,7 +710,7 @@ namespace luciole::transfer {
             || !sameIdentity(info(source.parent.get(), source.name), source.metadata)) {
           throwFileError(FileErrorKind::Changed, i18n::tr("transfer.staging.source-changed"));
         }
-        auto output = directory(destination, source.name);
+        auto output = directory(destination, existingName);
         if (!sameIdentity(existing, statFd(output.get()))) {
           throwFileError(FileErrorKind::Changed, i18n::tr("transfer.staging.destination-changed"));
         }
@@ -723,14 +725,14 @@ namespace luciole::transfer {
             work.prepareMerge(*result.destination);
           }
           requireUnchanged(source.metadata, statFd(input.get()));
-          requireUnchanged(existing, info(destination, source.name));
+          requireUnchanged(existing, info(destination, existingName));
           auto names = children(input.get(), 16384 - work.mergedItems);
           if (node.depth >= 256 || names.size() > 16384 - work.mergedItems) {
             throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.merge.limit"));
           }
           work.mergedItems += names.size();
           std::ranges::sort(names);
-          const auto childPath = *node.destination->location.nativePath() + "/" + source.name;
+          const auto childPath = *node.destination->location.nativePath() + "/" + existingName;
           auto target = std::make_shared<const Destination>(
               Destination{Location::fromPath(childPath), existing, node.destination}
           );
@@ -1024,8 +1026,9 @@ namespace luciole::transfer {
         throwFileError(FileErrorKind::Changed, i18n::tr("transfer.staging.destination-changed-retry"));
       }
       node.mergeSummary = false;
+      work.portableNames = work.writeback.refusesWindowsNames(destination.get());
       if (node.merging) {
-        const auto existing = info(destination.get(), node.source.name);
+        const auto existing = info(destination.get(), work.target(node.source.name));
         // The child destination retains the original merge target's identity.
         validateDestination(*node.mergeTarget);
         node.result = merge(node, destination.get(), action, work, existing);
