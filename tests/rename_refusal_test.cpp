@@ -181,6 +181,38 @@ namespace {
     }
   }
 
+  // NTFS-3G moves publish through links, then remove the sources; they offer no Undo.
+  void testLinkedMove(Pump& pump, const luciole::transfer::WritebackOps& ops) {
+    Fixture f;
+    const auto destination = f.root / "destination";
+    fs::create_directories(f.root / "folder/nested");
+    fs::create_directory(destination);
+    std::ofstream(f.root / "folder/nested/data") << "payload";
+    std::ofstream(f.root / "a:b") << "file";
+    const auto move = [&](luciole::TransferOutcome expected) {
+      luciole::TransferService transfer(ops);
+      transfer.useOperationHistory();
+      TEST_CHECK(transfer.start(
+          {{location(f.root / "folder"), location(f.root / "a:b")},
+           location(destination),
+           luciole::TransferAction::Move}
+      ));
+      pump.until([&] { return !transfer.busy(); });
+      for (const auto& result : transfer.results()) {
+        TEST_CHECK(result.outcome == expected);
+      }
+      TEST_CHECK(!transfer.receipt());
+    };
+    linkError = EPERM;
+    move(luciole::TransferOutcome::Failed);
+    linkError = 0;
+    TEST_CHECK(read(f.root / "folder/nested/data") == "payload" && read(f.root / "a:b") == "file");
+    TEST_CHECK(fs::is_empty(destination));
+    move(luciole::TransferOutcome::Moved);
+    TEST_CHECK(read(destination / "folder/nested/data") == "payload" && read(destination / "a_b") == "file");
+    TEST_CHECK(!fs::exists(f.root / "folder") && !fs::exists(f.root / "a:b"));
+  }
+
   void testFuseBlockCopy(Pump& pump) {
     Fixture f;
     const auto source = f.root / "efi.zip";
@@ -193,7 +225,7 @@ namespace {
       return std::format("{} 1 7:0 / /media/DATA rw - fuseblk /dev/loop0 rw\n", mount.stx_mnt_id);
     }};
     testTransfer(pump, luciole::TransferAction::Copy, true, ops);
-    testTransfer(pump, luciole::TransferAction::Move, false, ops);
+    testLinkedMove(pump, ops);
     testRefusedFolderLinks(pump, ops);
     testLinkedCopyHistory(pump, ops, false);
     testLinkedCopyHistory(pump, ops, true);
