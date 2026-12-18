@@ -1579,7 +1579,8 @@ namespace {
 
     luciole::FileIconCache icons;
     luciole::ThumbnailService thumbnails;
-    for (const auto mode : {luciole::ViewMode::List, luciole::ViewMode::Grid}) {
+    for (const auto mode :
+         {luciole::ViewMode::List, luciole::ViewMode::Compact, luciole::ViewMode::Grid, luciole::ViewMode::Miller}) {
       luciole::BrowserController browser({}, false);
       browser.model().applySnapshot(snap);
       luciole::FileViewAdapter adapter(
@@ -1610,6 +1611,11 @@ namespace {
       adapter.bindTile(*tile, indexOf(3), false, false);
       const auto* writableIcon = findFileIcon(*tile);
       TEST_CHECK(writableIcon != nullptr && !writableIcon->readOnlyEmblemVisible());
+
+      // destroyTile must drop m_entryTiles entries before the node is freed (no dangling hit-test pointer).
+      adapter.destroyTile(*tile);
+      tile.reset();
+      TEST_CHECK(adapter.itemHitTest(indexOf(3), 16.0F, 16.0F, 200.0F, 36.0F));
     }
   }
 

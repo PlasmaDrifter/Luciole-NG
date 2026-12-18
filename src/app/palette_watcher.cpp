@@ -26,10 +26,6 @@ luciole::PaletteWatcher::~PaletteWatcher() {
   }
 }
 
-void luciole::PaletteWatcher::setScheme(ColorScheme scheme) {
-  setTheme(scheme, m_preset, m_highlightOpacity, m_hoverOpacity);
-}
-
 void luciole::PaletteWatcher::setTheme(
     ColorScheme scheme, ThemePreset preset, double highlightOpacity, double hoverOpacity
 ) {
@@ -52,9 +48,10 @@ void luciole::PaletteWatcher::reload() {
     auto loaded = loadPalette(m_path, m_scheme);
     if (!loaded) {
       kLog.warn("{}", loaded.error());
-      return;
+      resolved = defaultPalette(m_scheme);
+    } else {
+      resolved = *loaded;
     }
-    resolved = *loaded;
   } else {
     resolved = presetPalette(m_preset, m_scheme);
   }
@@ -63,6 +60,9 @@ void luciole::PaletteWatcher::reload() {
 }
 
 void luciole::PaletteWatcher::scheduleReload() {
+  if (m_preset != ThemePreset::Noctalia) {
+    return;
+  }
   // Template writers may truncate, write and rename in quick succession; apply the settled file once.
   if (m_debounce) {
     g_source_destroy(m_debounce);

@@ -18,6 +18,8 @@
 #include <cmath>
 #include <gio/gio.h>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace {
   constexpr float kUsageBarHeight = 3.0F;
@@ -37,7 +39,7 @@ namespace {
     }
     const auto fraction = static_cast<float>(static_cast<double>(usage->used) / static_cast<double>(usage->size));
     bar.setProgress(fraction);
-    const bool strongFill = selected && highlightOpacity >= 0.55;
+    const bool strongFill = selected && highlightOpacity >= luciole::kHighlightStrongThreshold;
     const auto fill = fraction >= kUsageWarningFraction ? ColorRole::Error
         : strongFill                                    ? ColorRole::OnPrimary
                                                         : ColorRole::Primary;
@@ -175,13 +177,14 @@ void luciole::PlacesSidebar::setDriveOrderCallback(std::function<void(std::vecto
   m_driveOrderChanged = std::move(callback);
 }
 const luciole::Drive* luciole::PlacesSidebar::driveAt(const Location& root) const {
-  if (!m_showDrives || m_pins.contains(root)) {
+  if ((!m_showDrives && !m_showRemote) || m_pins.contains(root)) {
     return nullptr;
   }
   const auto& drives = m_drives.drives();
   const auto found = std::ranges::find_if(drives, [&](const Drive& drive) {
+    const bool visible = drive.kind == DriveKind::Network ? m_showRemote : m_showDrives;
     const auto& target = drive.activation ? drive.activation : drive.root;
-    return target == root;
+    return visible && target == root;
   });
   return found == drives.end() ? nullptr : &*found;
 }
@@ -354,9 +357,9 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
       }
     }
   });
-  raw->setOnRightClickWithPointer([this, key = drive.key](float x, float y, std::uint32_t, std::uint32_t) {
+  raw->setOnRightClickWithPointer([this, key = drive.key, kind = drive.kind](float x, float y, std::uint32_t, std::uint32_t) {
     m_driveDrag.reset();
-    showDriveIndicator(DriveKind::Local, std::nullopt);
+    showDriveIndicator(kind, std::nullopt);
     if (m_driveContext) {
       m_driveContext(key, x, y);
     }
@@ -418,13 +421,24 @@ void luciole::PlacesSidebar::addDriveRow(const Drive& drive) {
       }
     }
   });
-  raw->setOnPress([this, key = drive.key, kind = drive.kind, pointer, overEject](float x, float y, bool pressed) {
-    if (pressed) {
+  raw->inputArea()->setOnPress([this, raw, key = drive.key, kind = drive.kind, pointer, overEject](
+                                   const InputArea::PointerData& data
+                               ) {
+    if (data.button != BTN_LEFT) {
+      return;
+    }
+    raw->setPressedVisual(data.pressed);
+    if (data.pressed) {
       pointer->dragMoved = false;
-      pointer->pressed = overEject(x);
+      pointer->pressed = overEject(data.localX);
       if (!pointer->pressed) {
         m_driveDrag = DriveDrag{
-            .key = key, .kind = kind, .pressX = x, .pressY = y, .moved = false, .targetSlot = std::nullopt
+            .key = key,
+            .kind = kind,
+            .pressX = data.localX,
+            .pressY = data.localY,
+            .moved = false,
+            .targetSlot = std::nullopt
         };
       }
       return;
@@ -538,9 +552,13 @@ luciole::PlacesSidebar::SeparatorRow luciole::PlacesSidebar::addSeparatorRow(std
     }
   });
   // While held, the button's own pressed state marks the separator being dragged.
-  raw->setOnPress([this, before](float, float localY, bool pressed) {
-    if (pressed) {
-      m_separatorDrag = SeparatorDrag{.from = before, .pressY = localY, .moved = false, .target = std::nullopt};
+  raw->inputArea()->setOnPress([this, raw, before](const InputArea::PointerData& data) {
+    if (data.button != BTN_LEFT) {
+      return;
+    }
+    raw->setPressedVisual(data.pressed);
+    if (data.pressed) {
+      m_separatorDrag = SeparatorDrag{.from = before, .pressY = data.localY, .moved = false, .target = std::nullopt};
       return;
     }
     auto drag = std::exchange(m_separatorDrag, std::nullopt);
@@ -790,24 +808,25 @@ void luciole::PlacesSidebar::setDriveOrder(std::vector<std::string> order) {
   }
 }
 std::vector<const luciole::Drive*> luciole::PlacesSidebar::orderedDrives(DriveKind kind) const {
+  std::unordered_map<std::string_view, const Drive*> byKey;
   std::vector<const Drive*> matching;
   for (const auto& drive : m_drives.drives()) {
     if (drive.kind == kind) {
       matching.push_back(&drive);
+      byKey.emplace(drive.key, &drive);
     }
   }
   std::vector<const Drive*> ordered;
   ordered.reserve(matching.size());
+  std::unordered_set<const Drive*> seen;
+  seen.reserve(matching.size());
   for (const auto& key : m_driveOrder) {
-    for (const auto* drive : matching) {
-      if (drive->key == key && !std::ranges::contains(ordered, drive)) {
-        ordered.push_back(drive);
-        break;
-      }
+    if (const auto found = byKey.find(key); found != byKey.end() && seen.insert(found->second).second) {
+      ordered.push_back(found->second);
     }
   }
   for (const auto* drive : matching) {
-    if (!std::ranges::contains(ordered, drive)) {
+    if (seen.insert(drive).second) {
       ordered.push_back(drive);
     }
   }
@@ -881,10 +900,18 @@ void luciole::PlacesSidebar::commitDriveReorder(const std::string& key, DriveKin
       }
     }
   }
+  std::unordered_set<std::string> seen(nextOrder.begin(), nextOrder.end());
+  constexpr std::size_t kMaxDriveOrder = 256;
   for (const auto& existing : m_driveOrder) {
-    if (!std::ranges::contains(nextOrder, existing)) {
+    if (nextOrder.size() >= kMaxDriveOrder) {
+      break;
+    }
+    if (seen.insert(existing).second) {
       nextOrder.push_back(existing);
     }
+  }
+  if (nextOrder.size() > kMaxDriveOrder) {
+    nextOrder.resize(kMaxDriveOrder);
   }
   m_driveOrder = nextOrder;
   invalidate();

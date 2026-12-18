@@ -32,9 +32,15 @@ namespace {
     return std::clamp(std::min(width / 5, target), 4, 64);
   }
   LoadedImageFile videoFilmstrip(
-      LoadedImageFile frame, int side, GCancellable* cancel, const std::filesystem::path& directory, bool enabled
+      LoadedImageFile frame, int side, GCancellable* cancel, const std::filesystem::path& directory, bool enabled,
+      std::chrono::steady_clock::time_point deadline
   ) {
     if (!enabled || g_cancellable_is_cancelled(cancel)) {
+      return frame;
+    }
+    const auto remaining =
+        std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
+    if (remaining <= std::chrono::milliseconds::zero()) {
       return frame;
     }
     const luciole::GString helper(g_find_program_in_path("ffmpegthumbnailer"));
@@ -64,10 +70,11 @@ namespace {
       return frame;
     }
     const auto output = directory / "filmstrip.png";
+    const auto timeout = std::min(remaining, std::chrono::milliseconds(2000));
     const auto result = luciole::runProviderProcess(
         {helper.get(), "-i", "/proc/self/fd/3", "-o", output.native(), "-s", std::to_string(side), "-t", "0", "-f",
          "-c", "png"},
-        input.get(), cancel, 8U * 1024U * 1024U, 1, -1, std::chrono::milliseconds(2000)
+        input.get(), cancel, 8U * 1024U * 1024U, 1, -1, timeout
     );
     if (result) {
       if (const auto encoded = luciole::readThumbnailFile(output, 8U * 1024U * 1024U)) {
@@ -282,14 +289,17 @@ namespace {
   ) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
     const auto probe = probeVideo(source, output.parent_path(), cancel);
+    const auto finishFrame = [&](LoadedImageFile frame) -> LoadedImageFile {
+      return purpose == luciole::ThumbnailPurpose::Thumbnail
+          ? videoFilmstrip(std::move(frame), side, cancel, output.parent_path(), drawFilmstrip, deadline)
+          : std::move(frame);
+    };
     // An embedded cover (attached picture, e.g. yt-dlp --embed-thumbnail) is the file's intended preview, so prefer
     // it to decoded frames. Files without a usable cover fall through to the frame loop.
     if (probe.cover) {
       if (auto cover = embeddedCover(source, *probe.cover, probe.coverPacket, side, cancel, output, deadline)) {
         // Browsing thumbnails decorate covers like sampled frames, so every video in a folder looks alike.
-        return purpose == luciole::ThumbnailPurpose::Thumbnail
-            ? videoFilmstrip(std::move(*cover), side, cancel, output.parent_path(), drawFilmstrip)
-            : std::move(*cover);
+        return finishFrame(std::move(*cover));
       }
     }
     const auto& duration = probe.duration;
@@ -344,9 +354,7 @@ namespace {
         continue;
       }
       if (!darkFrame(image->image)) {
-        return purpose == luciole::ThumbnailPurpose::Thumbnail
-            ? videoFilmstrip(std::move(image->image), side, cancel, output.parent_path(), drawFilmstrip)
-            : std::move(image->image);
+        return finishFrame(std::move(image->image));
       }
       if (dark) {
         break;
@@ -357,9 +365,7 @@ namespace {
     if (!dark) {
       return std::unexpected(failure);
     }
-    return purpose == luciole::ThumbnailPurpose::Thumbnail
-        ? videoFilmstrip(std::move(*dark), side, cancel, output.parent_path(), drawFilmstrip)
-        : std::move(*dark);
+    return finishFrame(std::move(*dark));
   }
 } // namespace
 
@@ -369,7 +375,7 @@ void luciole::applyVideoFilmstrip(LoadedImageFile& frame) {
   if (stripW <= 0 || frame.rgba.size() < expected) {
     return;
   }
-  const int pitch = std::max(6, stripW);
+  const int pitch = std::min(std::max(6, stripW), frame.height);
   const int holeX0 = std::max(1, stripW / 4);
   const int holeX1 = std::max(holeX0 + 1, stripW - holeX0);
   const int holeH = std::max(2, (pitch * 3) / 8);

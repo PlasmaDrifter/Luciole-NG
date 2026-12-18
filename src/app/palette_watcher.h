@@ -22,8 +22,6 @@ namespace luciole {
     ~PaletteWatcher();
     PaletteWatcher(const PaletteWatcher&) = delete;
     PaletteWatcher& operator=(const PaletteWatcher&) = delete;
-    // Re-applies colors.toml when the scheme changes.
-    void setScheme(ColorScheme scheme);
     // Updates theme scheme, built-in preset, and highlight/hover opacity scaling.
     void setTheme(ColorScheme scheme, ThemePreset preset, double highlightOpacity, double hoverOpacity);
 

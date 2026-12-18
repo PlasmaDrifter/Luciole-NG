@@ -6,22 +6,33 @@
 #include "browser/miller_columns.h"
 #include "config/settings.h"
 #include "fs/background_job.h"
+#include "fs/native_listing.h"
 #include "i18n/i18n.h"
 
 #include <filesystem>
 
 namespace {
-  std::vector<luciole::Location> collectSubtreeLocations(const luciole::Location& folder, const std::filesystem::path& root) {
+  std::vector<luciole::Location>
+  collectSubtreeLocations(const luciole::Location& folder, const std::filesystem::path& root) {
+    constexpr std::size_t kMaxSubtreeFolders = 4096;
     std::vector<luciole::Location> locations;
     locations.push_back(folder);
+    if (luciole::networkFilesystem(root.native())) {
+      return locations;
+    }
     std::error_code ec;
     for (std::filesystem::recursive_directory_iterator
              it(root, std::filesystem::directory_options::skip_permission_denied, ec),
              end;
-         !ec && it != end; it.increment(ec)) {
+         !ec && it != end && locations.size() < kMaxSubtreeFolders; it.increment(ec)) {
       std::error_code entryEc;
       if (it->is_directory(entryEc) && !entryEc) {
-        locations.push_back(luciole::Location::fromPath(it->path().native()));
+        const auto native = it->path().native();
+        if (luciole::networkFilesystem(native)) {
+          it.disable_recursion_pending();
+          continue;
+        }
+        locations.push_back(luciole::Location::fromPath(native));
       }
     }
     return locations;
@@ -99,13 +110,7 @@ void FolderViewController::applyModeToFolder(const luciole::Location& folder, lu
     m_page.actionError(i18n::tr("actions.view.per-folder-off"));
     return;
   }
-  const auto applySingle = [this, &folder, &current, mode] {
-    if (current && *current == folder && m_page.viewMode() == luciole::ViewMode::Miller) {
-      m_page.setViewMode(mode);
-    } else {
-      m_views->setMode(folder, mode);
-    }
-  };
+  const auto applySingle = [this, &folder, mode] { m_views->setMode(folder, mode); };
   if (!recursive || !folder.nativePath()) {
     applySingle();
     if (recursive) {
@@ -117,8 +122,8 @@ void FolderViewController::applyModeToFolder(const luciole::Location& folder, lu
   const std::weak_ptr<int> lifetime = m_lifetime;
   luciole::runJob<std::vector<luciole::Location>>(
       [folder, root] { return collectSubtreeLocations(folder, root); },
-      [this, lifetime, folder, mode](luciole::JobResult<std::vector<luciole::Location>> result) {
-        if (lifetime.expired()) {
+      [this, lifetime, mode](luciole::JobResult<std::vector<luciole::Location>> result) {
+        if (lifetime.expired() || !enabled()) {
           return;
         }
         if (!result) {
@@ -126,10 +131,6 @@ void FolderViewController::applyModeToFolder(const luciole::Location& folder, lu
           return;
         }
         m_views->setModeBatch(*result, mode);
-        if (const auto active = m_page.browser().model().snapshot().location;
-            active && *active == folder && m_page.viewMode() == luciole::ViewMode::Miller) {
-          m_page.setViewMode(mode);
-        }
         m_page.setActionMessage(i18n::trp("actions.view.applied-subtree", static_cast<long>(result->size())));
       }
   );

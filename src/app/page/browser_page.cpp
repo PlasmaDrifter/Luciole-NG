@@ -129,17 +129,18 @@ BrowserPage::BrowserPage(
   if (m_preferences.settings()) {
     m_savedSettings = m_preferences.settings()->browser;
   }
-  m_gridZoom = static_cast<std::size_t>(
-      std::ranges::find(luciole::kGridIconSizes, settings.gridIconSize) - luciole::kGridIconSizes.begin()
-  );
-  browser().setViewDefaults(settings.viewMode, settings.gridIconSize, settings.listIconSize);
+  const auto gridFound = std::ranges::find(luciole::kGridIconSizes, m_savedSettings.gridIconSize);
+  m_gridZoom = gridFound != luciole::kGridIconSizes.end()
+      ? static_cast<std::size_t>(gridFound - luciole::kGridIconSizes.begin())
+      : 0UZ;
+  browser().setViewDefaults(m_savedSettings.viewMode, m_savedSettings.gridIconSize, m_savedSettings.listIconSize);
   m_browser.setFolderViews(m_folderViews);
-  m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
-  m_browser.setFolderSizeEnabled(settings.calculateFolderSizes);
-  m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
-  m_preview.setTimeFormat(settings.presentation.timeFormat);
-  m_listIconSize = settings.listIconSize;
-  m_millerIconSize = settings.millerIconSize;
+  m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(m_savedSettings.folderSizeLimit));
+  m_browser.setFolderSizeEnabled(m_savedSettings.calculateFolderSizes);
+  m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(m_savedSettings.folderSizeLimit));
+  m_preview.setTimeFormat(m_savedSettings.presentation.timeFormat);
+  m_listIconSize = m_savedSettings.listIconSize;
+  m_millerIconSize = m_savedSettings.millerIconSize;
   m_preview.setChangedCallback([this] {
     m_surface->requestLayout();
     if (auto* host = popupHost()) {
@@ -830,11 +831,11 @@ bool BrowserPage::popupCapturesAllKeys() const {
   return focused != nullptr && focused->capturesAllKeys();
 }
 
-bool BrowserPage::popup() const { return m_popupSurface != nullptr; }
+bool BrowserPage::popup() const { return m_popupSurface != nullptr || m_dialogWindow != nullptr; }
 
 // Modal dialogs and quick preview dim the window; menus, popovers and other outside-click dialogs leave it undimmed.
 bool BrowserPage::dimsWindow() const {
-  return popup()
+  return m_popupSurface != nullptr
       && m_dialogTier.has_value()
       && (m_popupDismiss == PopupDismiss::Explicit || m_activePopup.kind() == ActivePopup::Kind::QuickPreview);
 }
@@ -990,6 +991,10 @@ void BrowserPage::hide() {
     m_millerView->suspend();
     m_thumbnailContext = 0;
     m_thumbnailRevision = 0;
+    m_prewarmLeases.clear();
+    m_prewarmIndex = 0;
+    m_prewarmBudgetBlocked = false;
+    m_prewarmKey = {};
   }
   m_visible = false;
   syncClockRefresh();
@@ -1895,10 +1900,8 @@ void BrowserPage::runAction(
       {Action::Root, [](BrowserPage& page, const Call&) { page.browser().open(luciole::Location::fromPath("/")); }},
       {Action::Refresh,
        [](BrowserPage& page, const Call&) {
-         if (const auto& location = page.browser().model().snapshot().location) {
-           page.m_thumbnails.releaseLocation(*location);
-           page.m_prewarmKey = {};
-         }
+         page.m_prewarmKey = {};
+         page.m_prewarmBudgetBlocked = false;
          page.browser().revalidate();
          page.m_surface->requestLayout();
        }},
@@ -2300,6 +2303,8 @@ void BrowserPage::requestSync() {
 }
 
 void BrowserPage::refreshFileTiles() {
+  m_prewarmKey = {};
+  m_prewarmBudgetBlocked = false;
   if (m_regularList != nullptr) {
     m_regularList->notifyDataChanged();
   }
@@ -2629,8 +2634,8 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
     if (force || before.highlightOpacity != settings.highlightOpacity || before.hoverOpacity != settings.hoverOpacity) {
       const auto ghost = luciole::ghostHighlightPalette(settings.highlightOpacity, settings.hoverOpacity);
       for (Button* button :
-           {m_back, m_forward, m_up, m_newFolderButton, m_emptyTrashButton, m_sortButton, m_splitViewButton,
-            m_menuButton}) {
+           {m_back, m_forward, m_up, m_refreshButton, m_newFolderButton, m_emptyTrashButton, m_sortButton,
+            m_splitViewButton, m_menuButton}) {
         if (button != nullptr) {
           button->setCustomPalette(ghost);
         }
@@ -2865,7 +2870,9 @@ void BrowserPage::applyViewMode() {
   m_list->setColumns(grid || compact ? 0 : 1);
   // Details rows reserve the lane so the column header stays aligned; grid/compact cells yield it while scrolling.
   m_list->scrollView().setReserveScrollbarGutter(!grid && !compact);
-  applyRegularListGeometry();
+  if (!m_miller.enabled()) {
+    applyRegularListGeometry();
+  }
   m_appliedViewMode = m_viewMode;
 }
 
@@ -2935,7 +2942,8 @@ int BrowserPage::zoomStep() const {
     return static_cast<int>(m_gridZoom);
   }
   const auto size = static_cast<int>(rowIconSize());
-  return static_cast<int>(std::ranges::find(luciole::kRowIconSizes, size) - luciole::kRowIconSizes.begin());
+  const auto found = std::ranges::find(luciole::kRowIconSizes, size);
+  return found != luciole::kRowIconSizes.end() ? static_cast<int>(found - luciole::kRowIconSizes.begin()) : 0;
 }
 
 void BrowserPage::changeZoomStep(int requested) {
@@ -3076,7 +3084,9 @@ void BrowserPage::syncBrowser() {
     adapter.setPresentation(m_savedSettings.presentation, snapshot.metadata.filesystem.readOnly);
     adapter.setThumbnailsEnabled(thumbnailsEnabled);
   });
-  applyRegularListGeometry();
+  if (!m_miller.enabled()) {
+    applyRegularListGeometry();
+  }
   const auto& sort = model.sort();
   m_detailsHeader.sync(sort);
   const auto field = i18n::tr(luciole::sortFieldLabelKey(sort.field));
@@ -3135,8 +3145,9 @@ void BrowserPage::syncBrowser() {
       luciole::shortcutTooltip(i18n::tr("view.pane.close"), luciole::KeybindCommand::ClosePane)
   );
   m_viewSwitch->setOptionTooltip(0, luciole::shortcutTooltip(i18n::tr("view.mode.grid"), Action::Grid));
-  m_viewSwitch->setOptionTooltip(1, luciole::shortcutTooltip(i18n::tr("view.mode.list"), Action::List));
-  m_viewSwitch->setOptionTooltip(2, luciole::shortcutTooltip(i18n::tr("view.mode.column"), Action::Miller));
+  m_viewSwitch->setOptionTooltip(1, luciole::shortcutTooltip(i18n::tr("view.mode.compact"), Action::Compact));
+  m_viewSwitch->setOptionTooltip(2, luciole::shortcutTooltip(i18n::tr("view.mode.list"), Action::List));
+  m_viewSwitch->setOptionTooltip(3, luciole::shortcutTooltip(i18n::tr("view.mode.column"), Action::Miller));
   syncShowHiddenButton();
   const bool showEmptyTrash = !choosing() && snapshot.location && snapshot.location->isTrash();
   m_emptyTrashButton->setVisible(showEmptyTrash);
@@ -3281,18 +3292,14 @@ void BrowserPage::prepareFrame(bool, bool layout) {
   }
   if (m_miller.enabled() && m_browserDirty) {
     for (const auto& column : m_miller.columns()) {
-      if (!column->browser->folderView() || column->browser->folderView()->showThumbnails.value_or(true)) {
-        m_thumbnails.synchronizeSources(column->browser->model().snapshot());
-      }
+      m_thumbnails.synchronizeSources(column->browser->model().snapshot());
     }
   }
   const auto& thumbnailSnapshot = browser().model().snapshot();
   if (m_thumbnailContext != browser().contextSerial() || thumbnailSnapshot.generation != m_thumbnailRevision) {
     m_thumbnailRevision = thumbnailSnapshot.generation;
     m_thumbnailContext = browser().contextSerial();
-    if (!browser().folderView() || browser().folderView()->showThumbnails.value_or(true)) {
-      m_thumbnails.synchronizeSources(thumbnailSnapshot);
-    }
+    m_thumbnails.synchronizeSources(thumbnailSnapshot);
   }
   if (m_visible && active()) {
     if (const auto pending = std::exchange(m_pendingOperation, {}); pending && m_jobs.find(pending->first)) {
@@ -3414,7 +3421,7 @@ void BrowserPage::layoutFrame(Renderer& renderer) {
     m_textInput.notifyClientStateChanged(client, TextInputChangeCause::Other);
   }
   m_thumbnails.endFrame();
-  m_sidebar.restoreFocus(m_popupSurface != nullptr || overlay() || m_renameController.editingFile() || !m_active);
+  m_sidebar.restoreFocus(popup() || overlay() || m_renameController.editingFile() || !m_active);
   m_fileKeys.notifyStateChanged();
   if (placesLate) {
     m_surface->requestUpdate();
@@ -3427,19 +3434,27 @@ void BrowserPage::syncThumbnailPrewarm(Renderer& renderer) {
   if (!m_visible || m_thumbnails.clearing()) {
     m_prewarmLeases.clear();
     m_prewarmIndex = 0;
+    m_prewarmBudgetBlocked = false;
     m_prewarmKey = {};
     return;
   }
-  const auto& snapshot = browser().model().snapshot();
+  const auto& model = browser().model();
+  const auto& snapshot = model.snapshot();
   if (snapshot.status != luciole::DirectoryStatus::Ready) {
     m_prewarmLeases.clear();
     m_prewarmIndex = 0;
+    m_prewarmBudgetBlocked = false;
     m_prewarmKey = {};
     return;
   }
-  const float baseSize = m_viewMode == luciole::ViewMode::Grid ? gridIconSize() : static_cast<float>(m_listIconSize);
-  const float landscapeScale =
-      static_cast<float>(std::clamp(m_savedSettings.presentation.landscapeThumbnailScale, 100, 175)) / 100.0F;
+  const float baseSize = m_viewMode == luciole::ViewMode::Grid ? gridIconSize()
+      : m_viewMode == luciole::ViewMode::Miller
+      ? luciole::millerRowIconSize(m_savedSettings.presentation, m_millerIconSize)
+      : luciole::fileRowIconSize(m_listIconSize);
+  const int landscapePercent = m_viewMode == luciole::ViewMode::Grid
+      ? std::clamp(m_savedSettings.presentation.landscapeThumbnailScale, 100, 175)
+      : 100;
+  const float landscapeScale = static_cast<float>(landscapePercent) / 100.0F;
   const float renderScale = renderer.renderScale();
   const int regularPixels = std::min(256, static_cast<int>(std::ceil(baseSize * landscapeScale * renderScale)));
   const int folderPixels = std::min(256, static_cast<int>(std::ceil(baseSize * renderScale)));
@@ -3454,32 +3469,44 @@ void BrowserPage::syncThumbnailPrewarm(Renderer& renderer) {
       thumbnailsEnabled,
       thumbOptions.policy,
       thumbOptions.folderThumbnails,
+      thumbOptions.videoFilmstrip,
       thumbOptions.maxFileMiB,
+      thumbOptions.cacheMiB,
+      landscapePercent,
   };
   if (key != m_prewarmKey) {
     m_prewarmKey = key;
     m_prewarmLeases.clear();
     m_prewarmIndex = 0;
+    m_prewarmBudgetBlocked = false;
   }
+  const auto& rows = model.rows();
   if (!thumbnailsEnabled || thumbOptions.policy == luciole::ThumbnailPolicy::Never
-      || snapshot.entries.size() > kMaxPrewarmEntries) {
+      || rows.size() > kMaxPrewarmEntries) {
     m_prewarmLeases.clear();
-    m_prewarmIndex = snapshot.entries.size();
+    m_prewarmIndex = rows.size();
     return;
   }
+  if (m_prewarmBudgetBlocked) {
+    if (m_thumbnails.reservedBytes() >= luciole::ThumbnailService::kResidentBudget) {
+      return;
+    }
+    m_prewarmBudgetBlocked = false;
+    m_prewarmIndex = m_prewarmBudgetBlockedAt;
+  }
   std::erase_if(m_prewarmLeases, [](const auto& lease) { return !lease || !lease->sourceKey.empty(); });
-  while (m_prewarmIndex < snapshot.entries.size() && m_prewarmLeases.size() < kPrewarmWindow) {
-    const auto& entry = snapshot.entries[m_prewarmIndex];
-    if (entry.symlink || !entry.modifiedSeconds) {
+  while (m_prewarmIndex < rows.size() && m_prewarmLeases.size() < kPrewarmWindow) {
+    const auto* entry = model.entry(rows[m_prewarmIndex]);
+    if (entry == nullptr || entry->symlink || !entry->modifiedSeconds) {
       ++m_prewarmIndex;
       continue;
     }
     std::optional<bool> folderOverride;
     int pixels = 0;
-    if (entry.type == luciole::FileType::Regular) {
+    if (entry->type == luciole::FileType::Regular) {
       pixels = regularPixels;
-    } else if (entry.type == luciole::FileType::Directory && baseSize >= 32.0F) {
-      folderOverride = m_folderView.folderThumbnailOverrideFor(entry.location());
+    } else if (entry->type == luciole::FileType::Directory && baseSize >= 32.0F) {
+      folderOverride = m_folderView.folderThumbnailOverrideFor(entry->location());
       if (folderOverride && !*folderOverride) {
         ++m_prewarmIndex;
         continue;
@@ -3493,9 +3520,11 @@ void BrowserPage::syncThumbnailPrewarm(Renderer& renderer) {
       ++m_prewarmIndex;
       continue;
     }
-    auto lease = m_thumbnails.request(entry, pixels, false, luciole::ThumbnailPurpose::Thumbnail, folderOverride);
+    auto lease = m_thumbnails.request(*entry, pixels, false, luciole::ThumbnailPurpose::Thumbnail, folderOverride);
     if (!lease) {
       if (m_thumbnails.reservedBytes() >= luciole::ThumbnailService::kResidentBudget) {
+        m_prewarmBudgetBlocked = true;
+        m_prewarmBudgetBlockedAt = m_prewarmIndex;
         break;
       }
       ++m_prewarmIndex;
@@ -3526,6 +3555,20 @@ void BrowserPage::buildScene() {
   root->addChild(buildTitlebar());
   root->addChild(buildToolbar());
   showToolbarButtons();
+  {
+    const auto ghost = luciole::ghostHighlightPalette(m_savedSettings.highlightOpacity, m_savedSettings.hoverOpacity);
+    for (Button* button :
+         {m_back, m_forward, m_up, m_refreshButton, m_newFolderButton, m_emptyTrashButton, m_sortButton,
+          m_splitViewButton, m_menuButton}) {
+      if (button != nullptr) {
+        button->setCustomPalette(ghost);
+      }
+    }
+    m_operations.setHighlightOpacities(m_savedSettings.highlightOpacity, m_savedSettings.hoverOpacity);
+    if (m_viewSwitch != nullptr) {
+      m_viewSwitch->setSelectedPalette(luciole::tabHighlightPalette(m_savedSettings.highlightOpacity));
+    }
+  }
   root->addChild(
       ui::column(
           {.out = &m_body,
@@ -4164,10 +4207,7 @@ void BrowserPage::showDialog(
   UiPhaseScope phase(UiPhase::Layout);
   const auto chrome = dialogGeometry(*content);
   if (windowed) {
-    openWindowedDialog(
-        std::move(root), content, chrome.contentWidth, chrome.contentHeight,
-        title.empty() ? i18n::tr("common.settings") : std::move(title)
-    );
+    openWindowedDialog(std::move(root), content, chrome.contentWidth, chrome.contentHeight, std::move(title));
     if (!m_dialogWindow) {
       return;
     }
@@ -4220,11 +4260,6 @@ void BrowserPage::showDialog(
 void BrowserPage::layoutDialogFrame() {
   const auto chrome = dialogGeometry(*m_activePopup.root());
   if (m_dialogWindow != nullptr) {
-    if (chrome.contentWidth != m_dialogWindow->width() || chrome.contentHeight != m_dialogWindow->height()) {
-      const bool resizePending = std::exchange(m_dialogResizePending, false);
-      (void)m_dialogWindow->resize(chrome.contentWidth, chrome.contentHeight, false);
-      m_dialogResizePending = resizePending;
-    }
     return;
   }
   if (chrome.surfaceWidth != m_popupSurface->width() || chrome.surfaceHeight != m_popupSurface->height()) {
@@ -4321,7 +4356,7 @@ void BrowserPage::openWindowedDialog(
       .minWidth = width,
       .minHeight = height,
       .title = std::move(title),
-      .appId = {},
+      .appId = choosing() ? "dev.noctalia.luciole-chooser" : "dev.noctalia.luciole",
       .parent = m_surface->xdgToplevel(),
   };
   if (!m_dialogWindow->initialize(m_connection.outputForSurface(m_surface->wlSurface()), config)) {

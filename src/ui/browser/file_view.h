@@ -26,7 +26,7 @@ namespace luciole {
     void bindDecoration(Node& decoration, const VirtualGridDecorationLayout& layout) override;
     void setTileVisible(Node& tile, bool visible) override;
     void releaseTile(Node& tile, Renderer& renderer) override;
-    void destroyTile(Node& tile) override { m_tiles.erase(&tile); }
+    void destroyTile(Node& tile) override;
     void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override;
     bool onPointerPress(std::size_t index, float, float, float, float) override;
     bool onPointerDrag(std::optional<std::size_t>, float, float, float, float) override;
@@ -117,7 +117,6 @@ namespace luciole {
     mutable std::uint64_t m_compactWidthProjection = 0;
     mutable std::uint64_t m_compactWidthTextGeneration = 0;
     mutable int m_compactWidthIconSize = -1;
-    mutable ViewDensity m_compactWidthDensity = ViewDensity::Compact;
     mutable std::vector<float> m_compactWidths;
     bool m_areaSelection = false;
     bool m_areaToggle = false;

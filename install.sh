@@ -35,6 +35,11 @@ while (($# > 0)); do
       PREFIX="${1#--prefix=}"
       shift
       ;;
+    -*)
+      echo "error: unknown option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
     *)
       PREFIX="$1"
       shift
@@ -43,38 +48,42 @@ while (($# > 0)); do
 done
 
 PREFIX="${PREFIX%/}"
+if [[ -z "${PREFIX}" ]]; then
+  echo "error: prefix must not be empty or '/'" >&2
+  exit 1
+fi
 BUILD_DIR="${SCRIPT_DIR}/build-release"
 DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
+DEFAULT_PREFIX="${HOME}/.local"
+DEFAULT_PREFIX="${DEFAULT_PREFIX%/}"
 APP_DIR="${DATA_DIR}/applications"
 ICON_DIR="${DATA_DIR}/icons/hicolor/scalable/apps"
 BIN_PATH="${PREFIX}/bin/luciole"
 
+setup_args=("${BUILD_DIR}" "${SCRIPT_DIR}" --buildtype=release -Db_lto=true --prefix "${PREFIX}")
 if [[ -f "${BUILD_DIR}/meson-private/coredata.dat" ]]; then
-  meson setup "${BUILD_DIR}" "${SCRIPT_DIR}" \
-    --reconfigure \
-    --buildtype=release \
-    -Db_lto=true \
-    --prefix "${PREFIX}"
-else
-  meson setup "${BUILD_DIR}" "${SCRIPT_DIR}" \
-    --buildtype=release \
-    -Db_lto=true \
-    --prefix "${PREFIX}"
+  setup_args+=(--reconfigure)
 fi
+meson setup "${setup_args[@]}"
 
 meson compile -C "${BUILD_DIR}" luciole
 meson install --no-rebuild -C "${BUILD_DIR}"
 
-mkdir -p "${APP_DIR}" "${ICON_DIR}"
-install -m 644 "${SCRIPT_DIR}/assets/icons/dev.noctalia.luciole.svg" "${ICON_DIR}/dev.noctalia.luciole.svg"
-
-cat > "${APP_DIR}/dev.noctalia.luciole.desktop" <<EOF
+if [[ "${PREFIX}" == "${DEFAULT_PREFIX}" ]]; then
+  mkdir -p "${APP_DIR}" "${ICON_DIR}"
+  install -m 644 "${SCRIPT_DIR}/assets/icons/dev.noctalia.luciole.svg" "${ICON_DIR}/dev.noctalia.luciole.svg"
+  escaped_bin="${BIN_PATH//\\/\\\\}"
+  escaped_bin="${escaped_bin//\"/\\\"}"
+  escaped_bin="${escaped_bin//$/\\$}"
+  escaped_bin="${escaped_bin//\`/\\\`}"
+  escaped_bin="${escaped_bin//%/%%}"
+  cat > "${APP_DIR}/dev.noctalia.luciole.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Luciole-NG
 GenericName=File Manager
 Comment=Browse and manage files
-Exec=${BIN_PATH} %U
+Exec="${escaped_bin}" %U
 Icon=dev.noctalia.luciole
 Terminal=false
 Categories=System;FileTools;FileManager;
@@ -83,26 +92,26 @@ StartupNotify=true
 StartupWMClass=dev.noctalia.luciole
 EOF
 
-cat > "${APP_DIR}/dev.noctalia.luciole-chooser.desktop" <<EOF
+  cat > "${APP_DIR}/dev.noctalia.luciole-chooser.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Luciole-NG File Chooser
-Exec="${BIN_PATH}" --file-chooser-service
+Exec="${escaped_bin}" --file-chooser-service
 Icon=dev.noctalia.luciole
 Terminal=false
 NoDisplay=true
 EOF
 
-if command -v update-desktop-database >/dev/null 2>&1; then
-  update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
-fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -f -t "${DATA_DIR}/icons/hicolor" >/dev/null 2>&1 || true
-fi
-rm -f "${XDG_CACHE_HOME:-${HOME}/.cache}/icon-cache.kcache"
-if command -v kbuildsycoca6 >/dev/null 2>&1; then
-  kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t "${DATA_DIR}/icons/hicolor" >/dev/null 2>&1 || true
+  fi
+  if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+  fi
+  echo "Created desktop entries in ${APP_DIR}"
 fi
 
 echo "Installed Luciole-NG to ${BIN_PATH}"
-echo "Created desktop entries in ${APP_DIR}"

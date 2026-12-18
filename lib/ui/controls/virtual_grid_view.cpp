@@ -178,10 +178,10 @@ void VirtualGridView::notifyItemChanged(std::size_t index) {
   for (auto& boundIndex : m_slotBoundIndex) {
     if (boundIndex.has_value() && *boundIndex == index) {
       boundIndex.reset();
-      markLayoutDirty();
-      return;
+      break;
     }
   }
+  markLayoutDirty();
 }
 
 void VirtualGridView::setHorizontalOverflow(float width, float offset) {
@@ -274,13 +274,16 @@ void VirtualGridView::updateScrollWheelStep() noexcept {
   if (m_scroll == nullptr) {
     return;
   }
+  const float colStep = std::min(std::max(72.0F, m_minCellWidth * 0.45F), 112.0F);
   if (m_scrollLines <= 0) {
     m_scroll->setScrollWheelStep(std::nullopt);
-    m_scroll->setMinScrollWheelStep(std::max(Style::scrollWheelStep, m_cellHeightResolved + m_rowGap));
+    const float minStep = m_flow == VirtualGridFlow::ColumnMajorHorizontal
+        ? colStep
+        : std::max(Style::scrollWheelStep, m_cellHeightResolved + m_rowGap);
+    m_scroll->setMinScrollWheelStep(minStep);
     return;
   }
   if (m_flow == VirtualGridFlow::ColumnMajorHorizontal) {
-    const float colStep = std::min(std::max(72.0F, m_minCellWidth * 0.45F), 112.0F);
     m_scroll->setScrollWheelStep(static_cast<float>(m_scrollLines) * colStep);
     return;
   }
@@ -293,6 +296,7 @@ void VirtualGridView::setFlow(VirtualGridFlow flow) {
   if (m_flow == flow) {
     return;
   }
+  cancelPointerGesture();
   m_flow = flow;
   if (m_scroll != nullptr) {
     m_scroll->setOrientation(
@@ -310,9 +314,15 @@ void VirtualGridView::setFlow(VirtualGridFlow flow) {
 }
 
 void VirtualGridView::setScale(float scale) {
-  m_scale = std::max(0.1F, scale);
+  const float next = std::max(0.1F, scale);
+  const bool changed = m_scale != next;
+  m_scale = next;
   if (m_scroll != nullptr) {
     m_scroll->setContentScale(m_scale);
+  }
+  if (changed && m_flow == VirtualGridFlow::ColumnMajorHorizontal) {
+    m_horizontalPlanDirty = true;
+    markLayoutDirty();
   }
 }
 
@@ -356,9 +366,11 @@ std::optional<std::size_t> VirtualGridView::firstVisibleIndex() const noexcept {
       return std::nullopt;
     }
     const float scrollX = m_scroll->scrollOffset();
+    const float viewportW = m_scroll->contentViewportWidth();
     for (std::size_t c = 0; c < m_horizontalColumns.size(); ++c) {
       const float left = horizontalColumnLeft(c);
-      if (left + m_horizontalColumns[c].width > scrollX) {
+      const float right = left + m_horizontalColumns[c].width;
+      if (right > scrollX && (viewportW <= 0.0F || left < scrollX + viewportW)) {
         return m_horizontalColumns[c].firstIndex;
       }
     }
@@ -1077,6 +1089,9 @@ void VirtualGridView::doLayoutColumnMajor(Renderer& renderer) {
   const float rowStride = std::max(1.0F, cellH + m_rowGap);
 
   m_itemCount = m_adapter->itemCount();
+  if (m_areaPointerCapture && !m_adapter->areaSelectionCurrent()) {
+    cancelPointerGesture();
+  }
   const auto textGen = renderer.textMetricsGeneration();
   const bool reserveGutter = m_scroll->reservesScrollbarGutter();
   const bool needPlan = m_horizontalPlanDirty
@@ -1100,14 +1115,19 @@ void VirtualGridView::doLayoutColumnMajor(Renderer& renderer) {
       if (m_itemCount == 0) {
         return plan;
       }
-      const auto starts = m_adapter->sectionStarts();
+      const auto rawStarts = m_adapter->sectionStarts();
+      bool validStarts = !rawStarts.empty() && rawStarts.front() == 0 && rawStarts.back() < m_itemCount;
+      for (std::size_t s = 1; validStarts && s < rawStarts.size(); ++s) {
+        validStarts = rawStarts[s] > rawStarts[s - 1];
+      }
+      const std::span<const std::size_t> starts = validStarts ? rawStarts : std::span<const std::size_t>{};
       const std::size_t sectionCount = starts.empty() ? 1UZ : starts.size();
-      const float maxColW = std::min(420.0F, std::max(220.0F, viewportW * 0.65F));
       const float minColW = std::max(120.0F, m_minCellWidth * 0.65F);
+      const float maxColW = std::max(minColW, std::min(420.0F, std::max(220.0F, viewportW * 0.65F)));
       float x = m_contentInsetH;
       for (std::size_t s = 0; s < sectionCount; ++s) {
         const std::size_t begin = starts.empty() ? 0 : starts[s];
-        const std::size_t end = s + 1 == sectionCount ? m_itemCount : starts[s + 1];
+        const std::size_t end = starts.empty() || s + 1 == sectionCount ? m_itemCount : starts[s + 1];
         for (std::size_t pos = begin; pos < end; pos += plan.rowsPerColumn) {
           const std::size_t count = std::min(plan.rowsPerColumn, end - pos);
           float colW = minColW;
@@ -1126,7 +1146,7 @@ void VirtualGridView::doLayoutColumnMajor(Renderer& renderer) {
 
     float viewportH = innerH;
     ColumnPlan plan = buildPlan(viewportH);
-    if (reserveGutter || plan.virtualWidth > viewportW + 0.5F) {
+    if (plan.virtualWidth > viewportW + 0.5F) {
       viewportH = std::max(0.0F, innerH - scrollbarGutter);
       plan = buildPlan(viewportH);
     }
@@ -1197,8 +1217,9 @@ void VirtualGridView::doLayoutColumnMajor(Renderer& renderer) {
   const std::size_t pageCols =
       anyVisible && lastVisible > firstVisible ? (lastVisible - firstVisible) : std::size_t{1};
   m_horizontalPageItems = std::max<std::size_t>(1, pageCols * m_rowsPerColumn);
-  const std::size_t firstCol = anyVisible && firstVisible > 0 ? firstVisible - 1 : firstVisible;
-  const std::size_t lastCol = anyVisible ? std::min(m_horizontalColumns.size() - 1, lastVisible + 1) : 0;
+  const std::size_t overscan = m_overscanRows;
+  const std::size_t firstCol = anyVisible ? (firstVisible > overscan ? firstVisible - overscan : 0) : firstVisible;
+  const std::size_t lastCol = anyVisible ? std::min(m_horizontalColumns.size() - 1, lastVisible + overscan) : 0;
   const std::size_t visibleColCount = anyVisible ? (lastCol - firstCol + 1) : 0;
   const std::size_t desiredPoolSize = visibleColCount * m_rowsPerColumn;
   if (m_horizontalPoolRows != m_rowsPerColumn) {
@@ -1263,7 +1284,8 @@ std::optional<std::size_t> VirtualGridView::horizontalColumnForIndex(std::size_t
 
 float VirtualGridView::horizontalColumnLeft(std::size_t col) const noexcept {
   const auto& meta = m_horizontalColumns[col];
-  return Style::rtl() ? std::max(0.0F, m_virtualWidth - meta.left - meta.width) : meta.left;
+  const float span = std::max(m_virtualWidth, m_horizontalPlanWidth);
+  return Style::rtl() ? std::max(0.0F, span - meta.left - meta.width) : meta.left;
 }
 
 bool VirtualGridView::itemBoundsLocal(
@@ -1401,7 +1423,8 @@ void VirtualGridView::updateAreaSelection(float localX, float localY) {
     if (!m_adapter->onAreaSelection(indices)) {
       cancelPointerGesture();
     }
-    notifyDataChanged();
+    std::ranges::fill(m_slotBoundIndex, std::nullopt);
+    markLayoutDirty();
     return;
   }
   localX = std::clamp(localX, 0.0F, m_virtualWidth);
@@ -1511,6 +1534,7 @@ std::optional<std::size_t> VirtualGridView::indexAt(float localX, float localY, 
         || m_cellHeightResolved <= 0.0F
         || rowStride <= 0.0F
         || localY < 0.0F
+        || localY >= m_virtualHeight
         || !std::isfinite(localX)
         || !std::isfinite(localY)) {
       return std::nullopt;
@@ -1520,7 +1544,8 @@ std::optional<std::size_t> VirtualGridView::indexAt(float localX, float localY, 
     if (cellLocalY < 0.0F || cellLocalY >= m_cellHeightResolved) {
       return std::nullopt;
     }
-    const float logicalX = Style::rtl() ? (m_virtualWidth - localX) : localX;
+    const float span = std::max(m_virtualWidth, m_horizontalPlanWidth);
+    const float logicalX = Style::rtl() ? (span - localX) : localX;
     const auto upper = std::ranges::upper_bound(m_horizontalColumns, logicalX, {}, &HorizontalColumn::left);
     if (upper == m_horizontalColumns.begin()) {
       return std::nullopt;

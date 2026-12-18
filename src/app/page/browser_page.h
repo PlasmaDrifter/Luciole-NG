@@ -477,11 +477,16 @@ private:
     bool thumbnailsEnabled = false;
     luciole::ThumbnailPolicy policy = luciole::ThumbnailPolicy::Local;
     bool folderThumbnails = false;
+    bool videoFilmstrip = false;
     int maxFileMiB = 0;
+    int cacheMiB = 0;
+    int landscapeThumbnailScale = 100;
     bool operator==(const ThumbnailPrewarmKey&) const = default;
   };
   ThumbnailPrewarmKey m_prewarmKey;
   std::size_t m_prewarmIndex = 0;
+  std::size_t m_prewarmBudgetBlockedAt = 0;
+  bool m_prewarmBudgetBlocked = false;
   std::vector<std::shared_ptr<const luciole::FileIconImage>> m_prewarmLeases;
   luciole::FileViewAdapter m_listAdapter;
   luciole::FileViewAdapter m_compactAdapter;

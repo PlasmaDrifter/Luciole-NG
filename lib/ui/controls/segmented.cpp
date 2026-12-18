@@ -257,11 +257,12 @@ void Segmented::refreshVariants() {
       continue;
     }
     const bool selected = i == m_selected;
-    m_buttons[i]->setSelected(selected);
     if (selected && m_selectedPalette) {
+      m_buttons[i]->setSelected(selected);
       m_buttons[i]->setCustomPalette(*m_selectedPalette);
     } else {
       m_buttons[i]->clearCustomPalette();
+      m_buttons[i]->setSelected(selected);
     }
     Radii radii;
     if (n == 1) {

@@ -49,22 +49,28 @@ namespace {
     ) {
       const auto metrics = luciole::sideListMetrics(compact, scalePercent);
       setControlHeight(metrics.rowHeight);
+      setGap(metrics.rowGap);
       setPadding(metrics.rowPaddingH, 0.0F, metrics.rowPaddingH, 0.0F);
       label()->setFontSize(metrics.fontSize);
-      const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + 18.0F;
+      const float basePrefix = std::max(18.0F, metrics.treeArrowSize + 4.0F);
+      const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + basePrefix;
       m_prefix->setMinWidth(prefix);
       m_prefix->setMaxWidth(prefix);
       m_arrow->setVisible(info.expandable);
       m_arrow->setGlyphSize(metrics.treeArrowSize);
       m_arrow->setGlyph(info.expanded ? "chevron-down" : Style::rtl() ? "chevron-left" : "chevron-right");
       // Matches the button's label: only a focused current row gets the Secondary fill; focus alone is a ring.
-      const auto foreground = keyboardFocused && selected ? ColorRole::OnSecondary
-          : selected && highlightOpacity >= 0.55          ? ColorRole::OnPrimary
-          : selected                                      ? ColorRole::OnSurface
-          : hovered                                       ? ColorRole::OnHover
-                                                          : ColorRole::OnSurfaceVariant;
+      const auto foreground = keyboardFocused && selected                      ? ColorRole::OnSecondary
+          : selected && highlightOpacity >= luciole::kHighlightStrongThreshold ? ColorRole::OnPrimary
+          : selected                                                           ? ColorRole::OnSurface
+          : hovered                                                            ? ColorRole::OnHover
+                                                                               : ColorRole::OnSurfaceVariant;
       m_arrow->setColor(colorSpecFromRole(foreground));
-      setCustomPalette(luciole::ghostHighlightPalette(highlightOpacity, hoverOpacity));
+      if (m_appliedHighlightOpacity != highlightOpacity || m_appliedHoverOpacity != hoverOpacity) {
+        m_appliedHighlightOpacity = highlightOpacity;
+        m_appliedHoverOpacity = hoverOpacity;
+        setCustomPalette(luciole::ghostHighlightPalette(highlightOpacity, hoverOpacity));
+      }
       const bool hasColor = !iconColor.empty() && !luciole::bookmarkIconColorProblem(iconColor);
       m_customGlyphWrap->setVisible(hasColor);
       m_customGlyphWrap->setParticipatesInLayout(hasColor);
@@ -95,6 +101,8 @@ namespace {
     Glyph* m_arrow = nullptr;
     Flex* m_customGlyphWrap = nullptr;
     Glyph* m_customGlyph = nullptr;
+    double m_appliedHighlightOpacity = -1.0;
+    double m_appliedHoverOpacity = -1.0;
   };
 } // namespace
 
@@ -131,7 +139,9 @@ public:
   bool onPointerPress(std::size_t index, float x, float, float width, float) override {
     m_pressed = m_owner.m_model.rows()[index];
     const auto info = m_owner.m_tree.row(*m_pressed);
-    const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + 18.0F;
+    const auto metrics = luciole::sideListMetrics(m_owner.m_compact, m_owner.m_scalePercent);
+    const float basePrefix = std::max(18.0F, metrics.treeArrowSize + 4.0F);
+    const float prefix = std::min(static_cast<float>(info.depth) * 14.0F, std::max(0.0F, width - 110.0F)) + basePrefix;
     const float leading = Style::rtl() ? width - x : x;
     m_expand = info.expandable && leading < prefix + Style::spaceMd;
     m_dragged = false;
@@ -273,7 +283,6 @@ void luciole::SidebarTreeView::applyMetrics() {
   const auto metrics = luciole::sideListMetrics(m_compact, m_scalePercent);
   if (m_heading) {
     m_heading->setFontSize(metrics.headingFontSize);
-    m_heading->setSize(m_heading->width(), metrics.headingHeight);
   }
   if (m_grid) {
     m_grid->setCellHeight(metrics.rowHeight);
@@ -338,6 +347,12 @@ void luciole::SidebarTreeView::setRoots(
       }
       continue;
     }
+    if (roots.contains(pin.location.uri())) {
+      if (recentAfter == i) {
+        addRoot(Location::recent(), i18n::tr("sidebar.tree.recent"), "history");
+      }
+      continue;
+    }
     const auto prior = m_rootIds.find(pin.location.uri());
     const auto id = prior == m_rootIds.end() ? m_nextRoot++ : prior->second;
     roots.emplace(pin.location.uri(), id);
@@ -371,6 +386,9 @@ void luciole::SidebarTreeView::setRoots(
     }
   }
   const auto addDriveRoot = [&](const Drive& drive) {
+    if (!drive.activation && !drive.root) {
+      return;
+    }
     addRoot(drive.activation ? *drive.activation : *drive.root, drive.label, driveGlyph(drive));
   };
   for (const auto& drive : drives) {

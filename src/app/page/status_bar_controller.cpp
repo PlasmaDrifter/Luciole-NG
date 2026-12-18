@@ -164,8 +164,9 @@ void StatusBarController::sync(bool miller) {
   const bool discovering =
       loading && snapshot.location && snapshot.location->isNetworkDiscovery() && m_page.browser().searchQuery().empty();
   const bool empty = model.rows().empty();
+  const bool searching = !browser.searchQuery().empty();
   // Delay loading indicators so fast directory listings do not flash a brief "Loading..." notice.
-  if (!loading || !browser.searchQuery().empty()) {
+  if (!loading || searching) {
     m_loadingDelay.stop();
     m_loadingDelayElapsed = false;
   } else if (!m_loadingDelayElapsed && !m_loadingDelay.active()) {
@@ -174,7 +175,7 @@ void StatusBarController::sync(bool miller) {
       m_page.requestSync();
     });
   }
-  const bool showLoading = m_loadingDelayElapsed;
+  const bool showLoading = m_loadingDelayElapsed || (loading && searching);
   const bool centerSpinner = discovering && empty && !miller && showLoading;
   showSpinner(*m_noticeSpinner, centerSpinner);
   showSpinner(*m_statusSpinner, discovering && !centerSpinner && showLoading);

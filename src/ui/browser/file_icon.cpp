@@ -157,12 +157,7 @@ void luciole::FileIcon::bindFile(const DirectoryEntry& entry, ColorSpec foregrou
     m_videoExtensionText = videoExtensionLabel(entry);
   }
   if (!sameHandle) {
-    const auto nextSource = iconSource(entry.icon);
-    if (entry.type == luciole::FileType::Directory && nextSource != m_source) {
-      m_thumbnail.reset();
-      m_thumbnailPixels = 0;
-    }
-    m_source = nextSource;
+    m_source = iconSource(entry.icon);
   }
   m_sourceHandle = entry.icon;
   m_foreground = foreground;
@@ -231,6 +226,8 @@ void luciole::FileIcon::releaseFile(Renderer&) {
   m_asset.reset();
   m_imageBounds = {};
   clearArtwork();
+  m_shadow->setVisible(false);
+  m_videoBadge->setVisible(false);
   if (changed) {
     markLayoutDirty();
   }
@@ -435,10 +432,12 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
   if (!m_thumbnailVisible) {
     m_imageBounds = {};
     clearArtwork();
+    m_shadow->setVisible(false);
+    m_videoBadge->setVisible(false);
     return;
   }
   const float landscapeScale =
-      m_previewHeight <= 0.0F ? static_cast<float>(std::clamp(m_landscapeThumbnailScale, 100, 175)) / 100.0F : 1.0F;
+      m_previewHeight <= 0.0F ? static_cast<float>(m_landscapeThumbnailScale) / 100.0F : 1.0F;
   const int pixels = std::min(
       256,
       static_cast<int>(
@@ -481,7 +480,7 @@ void luciole::FileIcon::doLayout(Renderer& renderer) {
       : (!isFolder && m_thumbnailVisible && m_thumbnail && m_thumbnail->pixels) ? m_thumbnail
       : keepPendingThumbnail                                                    ? m_thumbnail
                                                                                 : m_cache.request(m_source, pixels);
-  const auto collageAsset = isFolder && m_thumbnailVisible ? m_thumbnail : nullptr;
+  const auto collageAsset = isFolder && m_thumbnailVisible && !(m_prepared && m_prepared->pixels) ? m_thumbnail : nullptr;
   m_asset = asset;
   // While the cell still shows the same item, its current artwork stays up until the replacement can be drawn.
   updateArtwork(asset, sameItem);

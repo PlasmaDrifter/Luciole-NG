@@ -12,6 +12,7 @@
 #include "config/settings.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "fs/gio_interop.h"
+#include "fs/posix_fd.h"
 #include "operations/trash_item.h"
 #include "platform/desktop_integration.h"
 #include "render/animation/animation_manager.h"
@@ -28,11 +29,15 @@
 #include "wayland/wayland_connection.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <fcntl.h>
 #include <filesystem>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
   luciole::DragAction resolveDropAction(
@@ -65,9 +70,18 @@ namespace {
   // nothing else opens until the pointer moved this far.
   constexpr float kSpringStillDistance = 6.0F;
 
+  struct ExternalTrashRecord {
+    std::filesystem::path filesDir;
+    std::filesystem::path infoDir;
+    std::string fileName;
+    std::string infoName;
+    dev_t infoDev = 0;
+    ino_t infoIno = 0;
+  };
+
   struct ExternalTrashDrag {
     std::optional<luciole::FilePayload> payload;
-    std::vector<std::filesystem::path> trashFiles;
+    std::vector<ExternalTrashRecord> trashFiles;
   };
 
   ExternalTrashDrag resolveExternalTrashDrag(const luciole::FilePayload& payload) {
@@ -77,29 +91,77 @@ namespace {
     luciole::FilePayload external;
     external.cut = payload.cut;
     external.locations.reserve(payload.locations.size());
-    std::vector<std::filesystem::path> trashFiles;
+    std::vector<ExternalTrashRecord> trashFiles;
     for (const auto& location : payload.locations) {
       if (!location.isTrash()) {
         external.locations.push_back(location);
         continue;
       }
-      const luciole::GioPtr<GFileInfo> info(g_file_query_info(
-          luciole::gioFile(location).get(), G_FILE_ATTRIBUTE_STANDARD_TARGET_URI, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
-          nullptr, nullptr
-      ));
-      const char* targetUri = info ? g_file_info_get_attribute_string(info.get(), G_FILE_ATTRIBUTE_STANDARD_TARGET_URI)
-                                   : nullptr;
-      if (targetUri && *targetUri) {
-        auto resolved = luciole::Location::fromUri(targetUri);
-        if (auto path = resolved.nativePath()) {
-          external.locations.push_back(std::move(resolved));
-          trashFiles.push_back(std::move(*path));
-          continue;
+      const auto resolved = luciole::resolveBackingLocation(location, nullptr);
+      const auto path = resolved ? resolved->nativePath() : std::nullopt;
+      if (!path) {
+        return {};
+      }
+      std::filesystem::path fsPath(*path);
+      const auto filesDir = fsPath.parent_path();
+      if (filesDir.filename() == "files") {
+        const auto infoDir = filesDir.parent_path() / "info";
+        const auto fileName = fsPath.filename().string();
+        const auto infoName = fileName + ".trashinfo";
+        const luciole::Fd infoFd(::open(infoDir.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+        struct stat infoStat{};
+        if (infoFd.valid()
+            && ::fstatat(infoFd.get(), infoName.c_str(), &infoStat, AT_SYMLINK_NOFOLLOW) == 0
+            && S_ISREG(infoStat.st_mode)) {
+          trashFiles.push_back({
+              .filesDir = filesDir,
+              .infoDir = infoDir,
+              .fileName = fileName,
+              .infoName = infoName,
+              .infoDev = infoStat.st_dev,
+              .infoIno = infoStat.st_ino,
+          });
         }
       }
-      external.locations.push_back(location);
+      external.locations.push_back(*resolved);
     }
     return {.payload = std::move(external), .trashFiles = std::move(trashFiles)};
+  }
+
+  void cleanupExternalTrashRecords(std::vector<ExternalTrashRecord> records) {
+    if (records.empty()) {
+      return;
+    }
+    auto* data = new std::vector<ExternalTrashRecord>(std::move(records));
+    const luciole::GioPtr<GTask> task(g_task_new(nullptr, nullptr, nullptr, nullptr));
+    g_task_set_task_data(task.get(), data, [](gpointer ptr) {
+      delete static_cast<std::vector<ExternalTrashRecord>*>(ptr);
+    });
+    g_task_run_in_thread(task.get(), [](GTask*, gpointer, gpointer taskData, GCancellable*) {
+      const auto& items = *static_cast<const std::vector<ExternalTrashRecord>*>(taskData);
+      for (const auto& record : items) {
+        const luciole::Fd filesFd(::open(record.filesDir.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+        if (!filesFd.valid()) {
+          continue;
+        }
+        struct stat fileStat{};
+        if (::fstatat(filesFd.get(), record.fileName.c_str(), &fileStat, AT_SYMLINK_NOFOLLOW) == 0
+            || errno != ENOENT) {
+          continue;
+        }
+        const luciole::Fd infoFd(::open(record.infoDir.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+        if (!infoFd.valid()) {
+          continue;
+        }
+        struct stat infoStat{};
+        if (::fstatat(infoFd.get(), record.infoName.c_str(), &infoStat, AT_SYMLINK_NOFOLLOW) == 0
+            && S_ISREG(infoStat.st_mode)
+            && infoStat.st_dev == record.infoDev
+            && infoStat.st_ino == record.infoIno) {
+          (void)::unlinkat(infoFd.get(), record.infoName.c_str(), 0);
+        }
+      }
+    });
   }
 } // namespace
 
@@ -740,18 +802,10 @@ void DragDropController::startFileDrag(const std::vector<luciole::EntryId>& ids)
       },
       std::move(externalTrash.payload),
       [trashFiles = std::move(externalTrash.trashFiles)](std::optional<luciole::DragAction> action) {
-        if (action && *action != luciole::DragAction::Move) {
+        if (action != luciole::DragAction::Move) {
           return;
         }
-        for (const auto& path : trashFiles) {
-          std::error_code ec;
-          if (path.parent_path().filename() == "files"
-              && !std::filesystem::exists(path, ec)
-              && !std::filesystem::is_symlink(path, ec)) {
-            const auto infoPath = path.parent_path().parent_path() / "info" / (path.filename().string() + ".trashinfo");
-            std::filesystem::remove(infoPath, ec);
-          }
-        }
+        cleanupExternalTrashRecords(trashFiles);
       }
   );
   if (m_systemDrag) {

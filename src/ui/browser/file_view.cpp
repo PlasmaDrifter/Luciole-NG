@@ -155,7 +155,7 @@ namespace {
       m_icon->setIconSize(m_iconSize);
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       m_icon->setVideoExtensionBadge(presentation.videoExtensionBadge);
-      m_icon->setLandscapeThumbnailScale(presentation.landscapeThumbnailScale);
+      m_icon->setLandscapeThumbnailScale(100);
       m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_icon->setFolderThumbnailOverride(folderThumbnailOverride);
       m_name->setText(tree.status.empty() ? entry.displayName() : entry.displayName() + " · " + tree.status);
@@ -255,7 +255,20 @@ namespace {
       const float rightEdge = rtl
           ? (m_treePrefix->visible() ? m_treePrefix->x() + m_treePrefix->width() : iconRight)
           : std::max(iconRight, colX + textW + kTextPad);
-      return x >= leftEdge && x <= rightEdge;
+      if (x >= leftEdge && x <= rightEdge) {
+        return true;
+      }
+      if (m_arrow->visible() && x >= m_arrow->x() && x <= m_arrow->x() + m_arrow->width()) {
+        return true;
+      }
+      if (!m_compact) {
+        for (const auto* label : m_details) {
+          if (label->visible() && !label->text().empty() && x >= label->x() && x <= label->x() + label->width()) {
+            return true;
+          }
+        }
+      }
+      return false;
     }
     LayoutRect nameSceneRect() const {
       float x = 0.0F;
@@ -363,7 +376,7 @@ namespace {
       m_icon->bindFile(entry, itemContent(chosen, hover, ColorRole::OnSurface));
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       m_icon->setVideoExtensionBadge(presentation.videoExtensionBadge);
-      m_icon->setLandscapeThumbnailScale(presentation.landscapeThumbnailScale);
+      m_icon->setLandscapeThumbnailScale(100);
       m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_icon->setFolderThumbnailOverride(folderThumbnailOverride);
       const std::array captionText{
@@ -529,14 +542,14 @@ std::string luciole::FileViewAdapter::itemTooltip(std::size_t index) const {
 }
 
 std::optional<LayoutRect> luciole::FileViewAdapter::entryNameRect(EntryId id, float singleLineHeight) const {
-  for (const auto& [tile, state] : m_tiles) {
-    if (state.entry != id || !tile->visible()) {
-      continue;
+  if (const auto found = m_entryTiles.find(id); found != m_entryTiles.end()) {
+    const Node* tile = found->second;
+    if (tile != nullptr && tile->visible()) {
+      if (m_mode == ViewMode::Grid) {
+        return static_cast<const FileTile*>(tile)->nameSceneRect(singleLineHeight);
+      }
+      return static_cast<const FileRow*>(tile)->nameSceneRect();
     }
-    if (m_mode == ViewMode::Grid) {
-      return static_cast<const FileTile*>(tile)->nameSceneRect(singleLineHeight);
-    }
-    return static_cast<const FileRow*>(tile)->nameSceneRect();
   }
   return std::nullopt;
 }
@@ -559,14 +572,12 @@ float luciole::FileViewAdapter::itemPreferredWidth(std::size_t index, Renderer& 
       || m_compactWidthProjection != projection
       || m_compactWidthTextGeneration != textGeneration
       || m_compactWidthIconSize != m_rowIconSize
-      || m_compactWidthDensity != m_presentation.density
       || m_compactWidths.size() != rows.size()) {
     m_compactWidthVisit = visit;
     m_compactWidthGeneration = generation;
     m_compactWidthProjection = projection;
     m_compactWidthTextGeneration = textGeneration;
     m_compactWidthIconSize = m_rowIconSize;
-    m_compactWidthDensity = m_presentation.density;
     m_compactWidths.assign(rows.size(), -1.0F);
   }
   if (m_compactWidths[index] < 0.0F) {
@@ -600,7 +611,7 @@ void luciole::FileViewAdapter::setTileVisible(Node& tile, bool visible) {
     reveal(tile, *state.entry);
   }
 }
-void luciole::FileViewAdapter::releaseTile(Node& tile, Renderer& renderer) {
+void luciole::FileViewAdapter::destroyTile(Node& tile) {
   if (const auto found = m_tiles.find(&tile); found != m_tiles.end()) {
     if (found->second.entry) {
       if (const auto entryIt = m_entryTiles.find(*found->second.entry);
@@ -610,6 +621,9 @@ void luciole::FileViewAdapter::releaseTile(Node& tile, Renderer& renderer) {
     }
     m_tiles.erase(found);
   }
+}
+void luciole::FileViewAdapter::releaseTile(Node& tile, Renderer& renderer) {
+  destroyTile(tile);
   if (m_mode == ViewMode::Grid) {
     static_cast<FileTile&>(tile).releaseFile(renderer);
   } else {
@@ -691,7 +705,8 @@ void luciole::FileViewAdapter::bindTile(Node& tile, std::size_t index, bool, boo
     } else {
       std::string folderSize;
       std::string folderItems;
-      const bool folder = entry->type == luciole::FileType::Directory && !entry->symlink;
+      const bool compact = m_mode == ViewMode::Compact;
+      const bool folder = !compact && entry->type == luciole::FileType::Directory && !entry->symlink;
       if (folder && m_folderSizes && m_columns.visible(luciole::DetailsColumn::Size)) {
         m_browser.requestFolderSize(id);
         if (const auto* totals = m_browser.folderSize(id)) {

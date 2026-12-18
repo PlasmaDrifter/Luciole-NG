@@ -57,6 +57,8 @@ if [[ -z "${PREFIX}" ]]; then
   exit 1
 fi
 DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
+DEFAULT_PREFIX="${HOME}/.local"
+DEFAULT_PREFIX="${DEFAULT_PREFIX%/}"
 APP_DIR="${DATA_DIR}/applications"
 ICON_DIR="${DATA_DIR}/icons/hicolor/scalable/apps"
 
@@ -70,10 +72,14 @@ rm -f \
   "${PREFIX}/share/fish/vendor_completions.d/luciole.fish" \
   "${PREFIX}/share/applications/dev.noctalia.luciole.desktop" \
   "${PREFIX}/share/applications/dev.noctalia.luciole-chooser.desktop" \
-  "${PREFIX}/share/icons/hicolor/scalable/apps/dev.noctalia.luciole.svg" \
-  "${APP_DIR}/dev.noctalia.luciole.desktop" \
-  "${APP_DIR}/dev.noctalia.luciole-chooser.desktop" \
-  "${ICON_DIR}/dev.noctalia.luciole.svg"
+  "${PREFIX}/share/icons/hicolor/scalable/apps/dev.noctalia.luciole.svg"
+
+if [[ "${PREFIX}" == "${DEFAULT_PREFIX}" ]]; then
+  rm -f \
+    "${APP_DIR}/dev.noctalia.luciole.desktop" \
+    "${APP_DIR}/dev.noctalia.luciole-chooser.desktop" \
+    "${ICON_DIR}/dev.noctalia.luciole.svg"
+fi
 
 rm -rf \
   "${PREFIX}/share/luciole" \
@@ -82,19 +88,21 @@ rm -rf \
 if ((PURGE_CONFIG)); then
   CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/luciole"
   STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/luciole"
-  rm -rf "${CONFIG_DIR}" "${STATE_DIR}"
-  echo "Removed configuration and state in ${CONFIG_DIR} and ${STATE_DIR}"
+  CACHE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/luciole"
+  rm -rf "${CONFIG_DIR}" "${STATE_DIR}" "${CACHE_DIR}"
+  echo "Removed configuration, state, and cache in ${CONFIG_DIR}, ${STATE_DIR}, and ${CACHE_DIR}"
 fi
 
-if command -v update-desktop-database >/dev/null 2>&1; then
-  update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
-fi
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -f -t "${DATA_DIR}/icons/hicolor" >/dev/null 2>&1 || true
-fi
-rm -f "${XDG_CACHE_HOME:-${HOME}/.cache}/icon-cache.kcache"
-if command -v kbuildsycoca6 >/dev/null 2>&1; then
-  kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+if [[ "${PREFIX}" == "${DEFAULT_PREFIX}" ]]; then
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t "${DATA_DIR}/icons/hicolor" >/dev/null 2>&1 || true
+  fi
+  if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+  fi
 fi
 
 echo "Uninstalled Luciole-NG from ${PREFIX}"

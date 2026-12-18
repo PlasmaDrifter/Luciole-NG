@@ -142,6 +142,7 @@ namespace {
     const bool insideCache = !relative.empty() && *relative.begin() != "..";
     const std::string expectedFilmstrip = options.videoFilmstrip ? "1" : "0";
     const std::string expectedPolicy = options.policy == ThumbnailPolicy::All ? "all" : "local";
+    const std::string expectedMaxMiB = std::to_string(options.maxFileMiB);
     if (!insideCache && side <= 1024) {
       if (auto cached = store.read(
               location.uri(), side, static_cast<std::uint64_t>(dirStat.st_mtim.tv_sec), std::nullopt, dirStamp, false
@@ -152,7 +153,9 @@ namespace {
           && cached->text.contains("X-Luciole::Filmstrip")
           && cached->text.at("X-Luciole::Filmstrip") == expectedFilmstrip
           && cached->text.contains("X-Luciole::Policy")
-          && cached->text.at("X-Luciole::Policy") == expectedPolicy) {
+          && cached->text.at("X-Luciole::Policy") == expectedPolicy
+          && cached->text.contains("X-Luciole::MaxMiB")
+          && cached->text.at("X-Luciole::MaxMiB") == expectedMaxMiB) {
         struct stat afterDir{};
         if (::lstat(native->c_str(), &afterDir) == 0 && stamp(afterDir) == dirStamp && !g_cancellable_is_cancelled(cancel)) {
           result.image.pixels = std::make_shared<const LoadedImageFile>(std::move(cached->image));
@@ -214,6 +217,7 @@ namespace {
                 {"X-Luciole::FolderVersion", "1"},
                 {"X-Luciole::Filmstrip", expectedFilmstrip},
                 {"X-Luciole::Policy", expectedPolicy},
+                {"X-Luciole::MaxMiB", expectedMaxMiB},
                 {"Software", "Luciole"}
             }
         };
@@ -283,11 +287,21 @@ namespace {
           || (source.modifiedSeconds && *source.modifiedSeconds != static_cast<std::uint64_t>(before.st_mtim.tv_sec))) {
         return result;
       }
-      if (source.contentRevision
-          && (before.st_ctim.tv_sec < 0
-              || static_cast<std::uint64_t>(before.st_ctim.tv_sec) != source.contentRevision->seconds
-              || static_cast<std::uint32_t>(before.st_ctim.tv_nsec) != source.contentRevision->nanoseconds)) {
+      if (source.tags.identity
+          && (source.tags.device != static_cast<std::uint64_t>(before.st_dev)
+              || source.tags.inode != static_cast<std::uint64_t>(before.st_ino))) {
         return result;
+      }
+      if (source.contentRevision) {
+        if (before.st_ctim.tv_sec < 0
+            || static_cast<std::uint64_t>(before.st_ctim.tv_sec) != source.contentRevision->seconds) {
+          return result;
+        }
+        const auto nanos = static_cast<std::uint32_t>(before.st_ctim.tv_nsec);
+        const auto expected = source.contentRevision->nanoseconds;
+        if (nanos != expected && !(expected % 1000U == 0 && (nanos / 1000U) * 1000U == expected)) {
+          return result;
+        }
       }
       const auto sourceStamp = stamp(before);
       if (!insideCache && side <= 1024 && !videoPreview) {
@@ -380,7 +394,7 @@ namespace {
     if (::lstat(native->c_str(), &named) < 0 || stamp(named) != sourceStamp) {
       return result;
     }
-    if (decoded && mime.starts_with("video/") && purpose == ThumbnailPurpose::Thumbnail && options.videoFilmstrip
+    if (mime.starts_with("video/") && purpose == ThumbnailPurpose::Thumbnail && options.videoFilmstrip
         && !hasVideoFilmstrip(*decoded)) {
       applyVideoFilmstrip(*decoded);
     }
@@ -799,7 +813,7 @@ struct luciole::ThumbnailService::State : std::enable_shared_from_this<State> {
     if (!alive || clearing || !thumbnailers) {
       return;
     }
-    // Cancellation must run even while both decoders are occupied.
+    // Cancellation must run even while decoders are occupied.
     for (auto it = cache.begin(); it != cache.end();) {
       if (it->second.stage != Stage::Ready && it->second.image.use_count() == 1) {
         const auto old = it++;
@@ -808,7 +822,7 @@ struct luciole::ThumbnailService::State : std::enable_shared_from_this<State> {
         ++it;
       }
     }
-    const std::size_t maxProbes = std::clamp<std::size_t>(std::thread::hardware_concurrency(), 8, 16);
+    const std::size_t maxProbes = std::clamp<std::size_t>(std::thread::hardware_concurrency(), 4, 8);
     while (probes < maxProbes) {
       const auto item = next(Stage::ProbeQueued);
       if (item == cache.end()) {

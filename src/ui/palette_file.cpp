@@ -3,6 +3,7 @@
 #include "fs/xdg_dirs.h"
 #include "render/core/color.h"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <fstream>
@@ -49,6 +50,33 @@ namespace {
       }
     }
     std::unreachable();
+  }
+  float contrastRatio(const Color& a, const Color& b) {
+    const float la = relativeLuminance(a);
+    const float lb = relativeLuminance(b);
+    return (std::max(la, lb) + 0.05F) / (std::min(la, lb) + 0.05F);
+  }
+  Color compositeOver(const Color& fg, const Color& bg) {
+    const float a = std::clamp(fg.a, 0.0F, 1.0F);
+    return rgba(
+        fg.r * a + bg.r * (1.0F - a),
+        fg.g * a + bg.g * (1.0F - a),
+        fg.b * a + bg.b * (1.0F - a),
+        1.0F
+    );
+  }
+  Color pickReadable(const Color& bg, const Color& preferred, const Color& fallback) {
+    const float cp = contrastRatio(preferred, bg);
+    const float cf = contrastRatio(fallback, bg);
+    if (std::max(cp, cf) >= 4.5F) {
+      return cp >= cf ? preferred : fallback;
+    }
+    const Color bw = readableTextColorForBackground(bg);
+    const float cbw = contrastRatio(bw, bg);
+    if (cbw > std::max(cp, cf)) {
+      return bw;
+    }
+    return cp >= cf ? preferred : fallback;
   }
 } // namespace
 
@@ -550,17 +578,15 @@ Palette luciole::presetPalette(ThemePreset preset, ColorScheme scheme) {
 void luciole::applyHighlightOpacities(Palette& target, double highlightOpacity, double hoverOpacity) {
   const float hi = std::clamp(static_cast<float>(highlightOpacity), 0.0F, 1.0F);
   const float ho = std::clamp(static_cast<float>(hoverOpacity), 0.0F, 1.0F);
-  const auto blend = [](const Color& a, const Color& b, float t) {
-    return rgba(
-        a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t
-    );
-  };
   target.primaryContainer.a *= hi;
   target.secondaryContainer.a *= hi;
-  target.onPrimaryContainer = blend(target.onSurface, target.onPrimaryContainer, hi);
-  target.onSecondaryContainer = blend(target.onSurface, target.onSecondaryContainer, hi);
+  target.onPrimaryContainer =
+      pickReadable(compositeOver(target.primaryContainer, target.surface), target.onPrimaryContainer, target.onSurface);
+  target.onSecondaryContainer = pickReadable(
+      compositeOver(target.secondaryContainer, target.surface), target.onSecondaryContainer, target.onSurface
+  );
   target.hover.a *= ho;
-  target.onHover = ho < 0.55F ? target.onSurface : target.onHover;
+  target.onHover = pickReadable(compositeOver(target.hover, target.surface), target.onHover, target.onSurface);
 }
 
 Button::ButtonPalette luciole::ghostHighlightPalette(
@@ -574,13 +600,14 @@ Button::ButtonPalette luciole::ghostHighlightPalette(
     palette.hover.bg = scaleAlpha(colorSpecFromRole(hoverRole), ho);
     palette.hover.label = colorSpecFromRole(ColorRole::OnSurface);
   }
+  const auto strongLabel = colorSpecFromRole(hi < kHighlightStrongThreshold ? ColorRole::OnSurface : ColorRole::OnPrimary);
   palette.pressed.bg = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi);
   palette.pressed.border = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi);
-  palette.pressed.label = colorSpecFromRole(hi < 0.55F ? ColorRole::OnSurface : ColorRole::OnPrimary);
+  palette.pressed.label = strongLabel;
   palette.selected = Button::ButtonStateColors{
       .bg = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi),
       .border = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi),
-      .label = colorSpecFromRole(hi < 0.55F ? ColorRole::OnSurface : ColorRole::OnPrimary),
+      .label = strongLabel,
   };
   return palette;
 }
@@ -588,7 +615,7 @@ Button::ButtonPalette luciole::ghostHighlightPalette(
 Button::ButtonPalette luciole::tabHighlightPalette(double highlightOpacity) {
   const float hi = std::clamp(static_cast<float>(highlightOpacity), 0.0F, 1.0F);
   const auto bg = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi);
-  const auto label = colorSpecFromRole(hi < 0.55F ? ColorRole::OnSurface : ColorRole::OnPrimary);
+  const auto label = colorSpecFromRole(hi < kHighlightStrongThreshold ? ColorRole::OnSurface : ColorRole::OnPrimary);
   const auto disabledBg = scaleAlpha(colorSpecFromRole(ColorRole::Primary), hi * Style::disabledAlpha);
   return Button::ButtonPalette{
       .borderWidth = 0.0F,

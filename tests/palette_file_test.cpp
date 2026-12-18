@@ -62,13 +62,33 @@ namespace {
     TEST_CHECK(faded.onHover == base.onSurface);
     TEST_CHECK(faded.primary == base.primary);
     auto brightHover = luciole::presetPalette(ThemePreset::Dracula, ColorScheme::Dark);
-    const auto draculaBase = brightHover;
     luciole::applyHighlightOpacities(brightHover, 0.32, 0.63);
-    TEST_CHECK(brightHover.onHover == draculaBase.onPrimary);
+    const auto over = [](const Color& fg, const Color& bg) {
+      return rgba(
+          fg.r * fg.a + bg.r * (1.0F - fg.a),
+          fg.g * fg.a + bg.g * (1.0F - fg.a),
+          fg.b * fg.a + bg.b * (1.0F - fg.a),
+          1.0F
+      );
+    };
+    const auto contrast = [](const Color& a, const Color& b) {
+      const float la = relativeLuminance(a);
+      const float lb = relativeLuminance(b);
+      return (std::max(la, lb) + 0.05F) / (std::min(la, lb) + 0.05F);
+    };
+    TEST_CHECK(contrast(brightHover.onHover, over(brightHover.hover, brightHover.surface)) >= 4.5F);
     auto clear = base;
     luciole::applyHighlightOpacities(clear, 0.0, 0.0);
     TEST_CHECK(clear.primaryContainer.a == 0.0F && clear.hover.a == 0.0F);
     TEST_CHECK(clear.onPrimaryContainer == base.onSurface && clear.onHover == base.onSurface);
+
+    // Noctalia Light primaryContainer at mid-high opacity must not collapse into muddy low-contrast text.
+    auto noctaliaLight = luciole::presetPalette(ThemePreset::Noctalia, ColorScheme::Light);
+    luciole::applyHighlightOpacities(noctaliaLight, 0.65, 0.65);
+    const auto pcBg = over(noctaliaLight.primaryContainer, noctaliaLight.surface);
+    TEST_CHECK(contrast(noctaliaLight.onPrimaryContainer, pcBg) >= 4.5F);
+    const auto hvBg = over(noctaliaLight.hover, noctaliaLight.surface);
+    TEST_CHECK(contrast(noctaliaLight.onHover, hvBg) >= 4.5F);
   }
 } // namespace
 

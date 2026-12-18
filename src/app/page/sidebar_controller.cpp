@@ -275,6 +275,7 @@ void SidebarController::configureCallbacks() {
   m_places->setShowRecent(m_showRecent);
   m_places->setShowTrash(m_showTrash);
   m_places->setDriveOrder(m_driveOrder);
+  m_places->setShowTooltips(m_showTooltips);
   m_places->setHighlightOpacities(m_highlightOpacity, m_hoverOpacity);
   m_places->setOpenCallback([this](const luciole::Location& location) {
     m_page.setActionMessage({});
@@ -529,7 +530,6 @@ void SidebarController::pinFolders(std::vector<luciole::Bookmark> bookmarks, std
 std::unique_ptr<Node> SidebarController::buildPlaces() {
   auto places = std::make_unique<luciole::PlacesSidebar>(m_pins, m_drives);
   m_places = places.get();
-  places->setShowTooltips(m_showTooltips);
   configureCallbacks();
   return places;
 }

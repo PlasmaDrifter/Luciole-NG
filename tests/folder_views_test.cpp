@@ -300,6 +300,28 @@ namespace {
     TEST_CHECK(reloaded.lookupFolderThumbnail(child) == std::optional(true));
     pump.until([&] { return !reloaded.busy(); });
   }
+
+  void testDuplicateBatchAndIntegerOverflow() {
+    Fixture fixture;
+    Pump pump;
+    const auto folder = Location::fromPath(fixture.path / "dup");
+    FolderViewService service(fixture.state(), true);
+    int changes = 0;
+    service.setChangedCallback([&] { ++changes; });
+    pump.until([&] { return changes == 1; });
+    const std::array dupBatch{folder, folder, folder};
+    service.setModeBatch(dupBatch, ViewMode::Grid);
+    TEST_CHECK(service.lookup(folder) && service.lookup(folder)->mode == ViewMode::Grid);
+    pump.until([&] { return !service.busy(); });
+
+    std::ofstream(fixture.state()) << "version = 1\n"
+                                      "[folders.\"file:///tmp/overflow\"]\n"
+                                      "grid_icon_size = 4294967360\n"
+                                      "list_icon_size = 4294967328\n";
+    FolderViewStore store(fixture.state());
+    store.load();
+    TEST_CHECK(store.entries().empty() && store.issues().size() == 2);
+  }
 } // namespace
 
 int main() {
@@ -308,6 +330,7 @@ int main() {
     testStoreSkipsInvalidEntries();
     testStoreFitsSizeLimit();
     testControllerFollowsFolderViews();
+    testDuplicateBatchAndIntegerOverflow();
     std::println("folder view checks passed");
     return 0;
   } catch (const std::exception& error) {

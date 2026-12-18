@@ -1634,6 +1634,17 @@ namespace {
     auto folderLease = thumbnails.request(trashedFolder, 96);
     TEST_CHECK(folderLease != nullptr);
     pump.until([&] { return folderLease->ready; });
+
+    // Tiny collage dimensions with multiple tiles must return empty rather than dividing by zero / NaN.
+    const std::vector<LoadedImageFile> twoTiles(2, picture(16, 16));
+    TEST_CHECK(luciole::composeFolderCollage(twoTiles, 2, 2).rgba.empty());
+    const std::vector<LoadedImageFile> fourTiles(4, picture(16, 16));
+    TEST_CHECK(luciole::composeFolderCollage(fourTiles, 10, 2).rgba.empty());
+
+    // Ultra-wide short video frame still gets sprocket holes rather than solid black bars.
+    auto wide = picture(1024, 16);
+    luciole::applyVideoFilmstrip(wide);
+    TEST_CHECK(luciole::hasVideoFilmstrip(wide));
   }
 } // namespace
 

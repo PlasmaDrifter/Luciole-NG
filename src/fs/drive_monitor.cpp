@@ -507,8 +507,16 @@ struct luciole::DriveMonitor::State : std::enable_shared_from_this<State> {
       );
     }
     mergeRemovableMounts(drives, systemMounts.mountedFilesystems(), systemMounts.configuredFilesystems());
+    // Ensure drive keys are unique even when cloned volumes share a UUID without a block-device path.
+    std::unordered_map<std::string, std::size_t> keyCounts;
+    for (auto& drive : drives) {
+      const auto count = ++keyCounts[drive.key];
+      if (count > 1) {
+        drive.key = std::format("{}#{}", drive.key, count);
+      }
+    }
     // Group Local -> Removable -> Network, keeping surviving rows in their prior order within each section; root stays
-    // first. Each prior slot matches once so duplicate keys (cloned UUIDs) keep their interleaved order.
+    // first. Each prior slot matches once so duplicate keys keep their interleaved order.
     struct RankedDrive {
       Drive drive;
       std::uint8_t kind = 0;

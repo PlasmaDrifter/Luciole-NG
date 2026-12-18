@@ -359,7 +359,8 @@ void GlyphPicker::setInitialGlyph(std::optional<std::string> name) {
 }
 
 void GlyphPicker::setInitialColor(std::string color) {
-  m_selectedColor = std::move(color);
+  std::ranges::transform(color, color.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  m_selectedColor = !color.empty() && luciole::bookmarkIconColorProblem(color) ? std::string{} : std::move(color);
   syncColorSwatches();
   syncSelection();
 }
@@ -453,20 +454,25 @@ void GlyphPicker::applyFilter(const std::string& filter) {
     return;
   }
   const std::string category = m_categorySelect != nullptr && m_categorySelect->selectedIndex() > 0
+          && m_categorySelect->selectedIndex() < m_categoryOptions.size()
       ? m_categoryOptions[m_categorySelect->selectedIndex()]
       : std::string{};
   const auto previousResult = currentResult();
   m_adapter->rebuildVisible(filter, category);
+  bool keptSelection = false;
   // Drop selection if the previously selected name is no longer visible.
   if (previousResult.has_value()) {
     if (const auto idx = m_adapter->indexOfName(previousResult->name); idx.has_value()) {
       m_grid->setSelectedIndex(idx, false);
+      keptSelection = true;
     } else {
       m_grid->setSelectedIndex(std::nullopt);
     }
   }
   m_grid->notifyDataChanged();
-  m_grid->scrollView().setScrollOffset(0.0F);
+  if (!keptSelection) {
+    m_grid->scrollView().setScrollOffset(0.0F);
+  }
 }
 
 void GlyphPicker::syncColorSwatches() {

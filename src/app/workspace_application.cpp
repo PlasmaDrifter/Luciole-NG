@@ -2004,8 +2004,9 @@ void WorkspaceApplication::rebuildStrip(Host& host, const luciole::TabWindow& wi
     );
     host.buttons.emplace_back(id, button);
     Button* close = nullptr;
-    const auto foreground =
-        id == window.selected && host.highlightOpacity >= 0.55 ? ColorRole::OnPrimary : ColorRole::OnSurface;
+    const auto foreground = id == window.selected && host.highlightOpacity >= luciole::kHighlightStrongThreshold
+        ? ColorRole::OnPrimary
+        : ColorRole::OnSurface;
     tab->addChild(
         ui::button(
             {.out = &close,

@@ -97,7 +97,9 @@ namespace {
       }
       if (const auto* field = table->get("grid_icon_size")) {
         const auto parsed = field->value_exact<std::int64_t>();
-        if (!parsed || !std::ranges::contains(luciole::kGridIconSizes, static_cast<int>(*parsed))) {
+        if (!parsed
+            || !std::in_range<int>(*parsed)
+            || !std::ranges::contains(luciole::kGridIconSizes, static_cast<int>(*parsed))) {
           issue(*field, key + ".grid_icon_size", "expected a supported grid icon size");
         } else {
           result.view.gridIconSize = static_cast<int>(*parsed);
@@ -106,6 +108,7 @@ namespace {
       if (const auto* field = table->get("list_icon_size")) {
         const auto parsed = field->value_exact<std::int64_t>();
         if (!parsed
+            || !std::in_range<int>(*parsed)
             || (*parsed != 0 && !std::ranges::contains(luciole::kRowIconSizes, static_cast<int>(*parsed)))) {
           issue(*field, key + ".list_icon_size", "expected 0 or a supported list icon size");
         } else {

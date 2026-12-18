@@ -116,8 +116,12 @@ struct luciole::FolderViewService::State : std::enable_shared_from_this<State> {
     }
     std::vector<bool> erased(entries.size(), false);
     std::vector<FolderViewEntry> added;
+    std::unordered_set<std::string> processed;
     for (const auto& location : locations) {
       const auto& uri = location.uri();
+      if (!processed.insert(uri).second) {
+        continue;
+      }
       FolderView view;
       if (const auto found = byUri.find(uri); found != byUri.end() && !erased[found->second]) {
         view = entries[found->second].view;
@@ -125,7 +129,6 @@ struct luciole::FolderViewService::State : std::enable_shared_from_this<State> {
       }
       change(view);
       if (!view.empty()) {
-        byUri[uri] = entries.size() + added.size();
         added.push_back({.uri = uri, .view = view});
       }
       if (!loaded) {

@@ -406,12 +406,15 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
     dropPerformed(source);
     if (const auto found = sources.find(source); found != sources.end()) {
       found->second.wireFinished = true;
-      if (auto onWireFinished = std::exchange(found->second.externalFinished, {})) {
-        onWireFinished(found->second.selectedDragAction());
+      auto onWireFinished = std::exchange(found->second.externalFinished, {});
+      const auto wireAction = found->second.selectedDragAction();
+      if (onWireFinished) {
+        onWireFinished(wireAction);
       }
+      // Re-lookup because the callback may re-entrantly mutate `sources`.
       // A receiver can finish the wire exchange while a requested export is still preparing its files.
       // Keep the request owner and its reply pipes alive until every accepted request has completed.
-      if (found->second.pendingFiles.empty()) {
+      if (const auto after = sources.find(source); after != sources.end() && after->second.pendingFiles.empty()) {
         retireSource(source);
       }
     }
@@ -705,7 +708,6 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
     auto receiver = std::move(target.receive);
     auto extractor = std::move(target.extract);
     auto failed = std::move(target.failed);
-    const bool prompt = target.preferred == DragAction::Ask;
     const auto found = offers.find(offer);
     const auto action = found == offers.end() ? 0 : found->second.action;
     const bool modern = offer && wl_data_offer_get_version(offer) >= WL_DATA_OFFER_FINISH_SINCE_VERSION;
@@ -735,6 +737,17 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
       }
       return;
     }
+    std::optional<FilePayload> internalTrashPayload;
+    for (const auto& [source, value] : sources) {
+      (void)source;
+      if (value.drag
+          && !value.dropped
+          && value.files
+          && std::ranges::any_of(value.files->locations, [](const auto& loc) { return loc.isTrash(); })) {
+        internalTrashPayload = *value.files;
+        break;
+      }
+    }
     const auto supported = found->second.actions;
     const auto live = [self = shared_from_this(), offer, token] {
       const auto current = self->offers.find(offer);
@@ -742,13 +755,16 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
     };
     read(
         offer, kUriListMime.data(), found->second.reading.get(),
-        [self = shared_from_this(), offer, action, modern, prompt, supported, live, x = dragX, y = dragY,
-         receiver = std::move(receiver), failed = std::move(failed)](auto bytes) {
+        [self = shared_from_this(), offer, action, modern, supported, live, x = dragX, y = dragY,
+         internalTrashPayload = std::move(internalTrashPayload), receiver = std::move(receiver),
+         failed = std::move(failed)](auto bytes) {
           if (!live()) {
             return;
           }
-          auto payload = bytes ? parseFilePayload(kUriListMime, *bytes)
-                               : std::expected<FilePayload, std::string>(std::unexpected(std::string{}));
+          auto payload = internalTrashPayload
+              ? std::expected<FilePayload, std::string>(*internalTrashPayload)
+              : bytes ? parseFilePayload(kUriListMime, *bytes)
+                      : std::expected<FilePayload, std::string>(std::unexpected(std::string{}));
           if (!payload) {
             if (failed) {
               failed(
@@ -767,15 +783,14 @@ struct luciole::WaylandTextClipboard::State : std::enable_shared_from_this<State
               modern ? action : static_cast<std::uint32_t>(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
           );
           const bool ask = modern && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK;
-          const bool menu = ask || (modern && prompt);
-          const bool copy = menu ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) != 0
-                                 : !modern || action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
-          const bool move = menu ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE) != 0
-                                 : modern && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
+          const bool copy = ask ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) != 0
+                                : !modern || action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+          const bool move = ask ? (supported & WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE) != 0
+                                : modern && action == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
           DropOptions options{
-              .action = ask || prompt ? DragAction::Ask
-                  : move              ? DragAction::Move
-                                      : DragAction::Copy,
+              .action = ask  ? DragAction::Ask
+                  : move     ? DragAction::Move
+                             : DragAction::Copy,
               .canCopy = copy,
               .canMove = move,
               .x = x,

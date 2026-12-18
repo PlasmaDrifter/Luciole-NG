@@ -453,9 +453,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             .glyph = std::string(toggleGlyph),
             .glyphSize = glyphSize,
             .color = !entry.enabled ? disabledItemColor(entry.destructive)
-                : activeToggle      ? colorSpecFromRole(ColorRole::Primary)
+                : activeToggle      ? (entry.destructive ? colorSpecFromRole(ColorRole::Error)
+                                                         : colorSpecFromRole(ColorRole::Primary))
                 : inactiveToggle    ? colorSpecFromRole(ColorRole::OnSurfaceVariant)
-                                    : enabledItemColor(entry.destructive),
+                                    : colorSpecFromRole(ColorRole::OnSurfaceVariant),
         });
         glyph->measure(renderer);
         glyph->setPosition(8.0F * scale + indent, (rowHeight - glyph->height()) * 0.5F);
@@ -625,8 +626,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         }
         if (togglePtr != nullptr) {
           if (!focused && !hovered && interactive && activeToggle) {
-            togglePtr->setColor(colorSpecFromRole(ColorRole::Primary));
-          } else if (!focused && !hovered && interactive && inactiveToggle) {
+            togglePtr->setColor(
+                destructive ? colorSpecFromRole(ColorRole::Error) : colorSpecFromRole(ColorRole::Primary)
+            );
+          } else if (!focused && !hovered && interactive) {
             togglePtr->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
           } else {
             togglePtr->setColor(foreground);

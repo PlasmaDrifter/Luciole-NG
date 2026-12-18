@@ -80,6 +80,7 @@ namespace {
     const GioPtr<GFileInfo> info(g_file_query_info(
         gioFile(location).get(),
         G_FILE_ATTRIBUTE_ID_FILE "," G_FILE_ATTRIBUTE_ID_FILESYSTEM "," G_FILE_ATTRIBUTE_ETAG_VALUE
+                                 "," G_FILE_ATTRIBUTE_UNIX_DEVICE "," G_FILE_ATTRIBUTE_UNIX_INODE
                                  "," G_FILE_ATTRIBUTE_TIME_CHANGED
                                  ",time::changed-nsec," G_FILE_ATTRIBUTE_TIME_CHANGED_USEC,
         G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancel, nullptr
@@ -93,6 +94,15 @@ namespace {
     }
     if (entry.contentRevision && readChangeRevision(info.get()) != entry.contentRevision) {
       return {{}, i18n::tr("preview.status.file-changed")};
+    }
+    if (g_file_info_get_attribute_type(info.get(), G_FILE_ATTRIBUTE_UNIX_DEVICE) == G_FILE_ATTRIBUTE_TYPE_UINT32
+        && g_file_info_get_attribute_type(info.get(), G_FILE_ATTRIBUTE_UNIX_INODE) == G_FILE_ATTRIBUTE_TYPE_UINT64) {
+      const auto infoDev = g_file_info_get_attribute_uint32(info.get(), G_FILE_ATTRIBUTE_UNIX_DEVICE);
+      const auto infoIno = g_file_info_get_attribute_uint64(info.get(), G_FILE_ATTRIBUTE_UNIX_INODE);
+      if (static_cast<std::uint64_t>(before.st_dev) != infoDev
+          || static_cast<std::uint64_t>(before.st_ino) != infoIno) {
+        return {{}, i18n::tr("preview.status.file-changed")};
+      }
     }
     constexpr std::size_t limit = 64U * 1024U;
     std::string bytes;

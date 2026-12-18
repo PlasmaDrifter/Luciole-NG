@@ -147,7 +147,7 @@ std::optional<luciole::ThumbnailPng> luciole::ThumbnailStore::read(
     if (!stamp.empty() && image->text.contains("X-Luciole::Stamp") && image->text.at("X-Luciole::Stamp") != stamp) {
       continue;
     }
-    if (cachedSide < side && cachedSide < 256 && image->text.contains("Software")
+    if (cachedSide < side && image->text.contains("Software")
         && image->text.at("Software") == "Luciole") {
       continue;
     }

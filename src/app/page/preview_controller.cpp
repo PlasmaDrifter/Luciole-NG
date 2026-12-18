@@ -184,10 +184,12 @@ bool PreviewController::quickPreviewKey(const KeyboardEvent& event) {
       const auto found = std::ranges::find(rows, selected.front());
       if (found != rows.end()) {
         const auto currentIdx = static_cast<std::size_t>(found - rows.begin());
-        std::size_t targetIdx = currentIdx;
+        std::size_t targetIdx = 0;
         if (m_page.viewMode() == luciole::ViewMode::Compact && m_page.fileList() != nullptr) {
-          targetIdx = vertical ? m_page.fileList()->verticalIndex(currentIdx, previous ? -1 : 1)
-                               : m_page.fileList()->horizontalIndex(currentIdx, previous ? -1 : 1);
+          const int step = previous ? -1 : 1;
+          targetIdx = vertical ? m_page.fileList()->verticalIndex(currentIdx, step)
+                               : m_page.fileList()->horizontalIndex(currentIdx, Style::rtl() ? -step : step);
+          targetIdx = std::min(targetIdx, rows.size() - 1);
         } else {
           const auto stride = vertical && m_page.viewMode() == luciole::ViewMode::Grid && m_page.fileList()
               ? static_cast<std::ptrdiff_t>(std::max<std::size_t>(1, m_page.fileList()->layoutColumnCount()))

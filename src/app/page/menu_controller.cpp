@@ -149,19 +149,17 @@ std::vector<ContextMenuControlEntry> MenuController::folderMenuEntries(const luc
     add(Action::GroupMenu);
     entries.back().hasSubmenu = true;
   }
-  if (request.folder
+  const bool browsableFolder = request.folder
       && !request.folder->isTrash()
       && !request.folder->isRecent()
-      && *request.folder != luciole::Location::network()) {
+      && *request.folder != luciole::Location::network();
+  if (browsableFolder && m_page.folderViewEnabled()) {
     entries.push_back(
         {.id = FolderViewMenu, .label = i18n::tr("actions.menu.folder-view"), .hasSubmenu = true, .glyph = "layout-grid"}
     );
   }
   add(Action::Refresh);
-  if (request.folder
-      && !request.folder->isTrash()
-      && !request.folder->isRecent()
-      && *request.folder != luciole::Location::network()) {
+  if (browsableFolder) {
     add(m_pins.contains(*request.folder) ? Action::UnpinCurrent : Action::PinCurrent);
   }
   add(Action::ReloadPins);
@@ -264,12 +262,17 @@ std::vector<ContextMenuControlEntry> MenuController::itemMenuEntries(const lucio
     entries.push_back(openInEntry());
     if (!trash) {
       add(Action::TargetTerminal);
-      entries.push_back(
-          {.id = FolderViewMenu,
-           .label = i18n::tr("actions.menu.folder-view"),
-           .hasSubmenu = true,
-           .glyph = "layout-grid"}
-      );
+      const auto& targetLocation = request.targets.front().location;
+      if (m_page.folderViewEnabled()
+          && !targetLocation.isRecent()
+          && targetLocation != luciole::Location::network()) {
+        entries.push_back(
+            {.id = FolderViewMenu,
+             .label = i18n::tr("actions.menu.folder-view"),
+             .hasSubmenu = true,
+             .glyph = "layout-grid"}
+        );
+      }
     }
   }
   addSeparator(entries);
@@ -833,13 +836,17 @@ void MenuController::openPlaceMenu(const luciole::Bookmark& bookmark, float x, f
            .checkmark = true,
            .toggleState = bookmark.iconColor.empty() ? 1 : 0}
       );
+      std::string currentLower = bookmark.iconColor;
+      std::ranges::transform(currentLower, currentLower.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+      });
       for (std::size_t i = 0; i < luciole::kPlaceColorPresets.size(); ++i) {
         const auto& preset = luciole::kPlaceColorPresets[i];
         colorEntries.push_back(
             {.id = static_cast<std::int32_t>(i + 1),
              .label = i18n::tr(preset.labelKey),
              .checkmark = true,
-             .toggleState = bookmark.iconColor == preset.hex ? 1 : 0,
+             .toggleState = currentLower == preset.hex ? 1 : 0,
              .indicatorColor = fixedColorSpec(hex(preset.hex))}
         );
       }

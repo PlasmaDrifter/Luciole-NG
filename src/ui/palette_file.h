@@ -10,6 +10,8 @@
 #include <string_view>
 
 namespace luciole {
+  // Opacity threshold where strong Primary/Hover fills switch to OnPrimary/OnHover text.
+  inline constexpr double kHighlightStrongThreshold = 0.55;
   // Noctalia's built-in palette: light for ColorScheme::Light, dark otherwise.
   Palette defaultPalette(ColorScheme scheme);
   // Built-in preset palette: light variant for ColorScheme::Light, dark variant otherwise.

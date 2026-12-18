@@ -1659,7 +1659,10 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
           [weak = weak_from_this(), pending = scan,
            path = std::string(localPath.get())](JobResult<LocalJobResult> result) {
             const auto state = weak.lock();
-            if (!state || state->scan != pending || pending->preparation.cancelled()) {
+            if (!state
+                || state->scan != pending
+                || pending->preparation.cancelled()
+                || g_cancellable_is_cancelled(pending->cancellable.get())) {
               return;
             }
             if (!result) {
@@ -1701,41 +1704,6 @@ struct luciole::DirectorySession::State : std::enable_shared_from_this<State> {
     if (!silent) {
       notify();
     }
-  }
-
-  // Local folders: readdir and statx on a worker, published in one step.
-  void listNatively(std::string path) {
-    scan->path = path;
-    struct Job {
-      std::string path;
-      std::size_t limit = 0;
-      NativeListing listing;
-      bool catalogue = false;
-    };
-    auto* task = g_task_new(
-        nullptr, scan->cancellable.get(),
-        [](GObject*, GAsyncResult* result, gpointer data) {
-          const std::unique_ptr<Request> request(static_cast<Request*>(data));
-          auto& job = *static_cast<Job*>(g_task_get_task_data(G_TASK(result)));
-          if (const auto state = request->state.lock(); state && state->scan == request->scan) {
-            state->listed(std::move(job.listing));
-          }
-        },
-        new Request{.state = weak_from_this(), .scan = scan}
-    );
-    g_task_set_task_data(
-        task,
-        new Job{
-            .path = std::move(path), .limit = entryLimit, .listing = {}, .catalogue = catalogueEnabled && !resolveId
-        },
-        [](gpointer data) { delete static_cast<Job*>(data); }
-    );
-    g_task_run_in_thread(task, [](GTask* task, gpointer, gpointer data, GCancellable* cancellable) {
-      auto& job = *static_cast<Job*>(data);
-      job.listing = listNativeFolder(job.path, job.limit, cancellable, job.catalogue);
-      g_task_return_boolean(task, TRUE);
-    });
-    g_object_unref(task);
   }
 
   void listed(NativeListing listing) {

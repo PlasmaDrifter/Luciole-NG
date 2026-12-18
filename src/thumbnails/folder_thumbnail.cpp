@@ -189,7 +189,7 @@ namespace {
         }
         const float sx = srcCenterX + px * invScale;
         const float sy = srcCenterY + py * invScale;
-        // 2x2 rotated-grid supersampling avoids shimmer when downscaling sharp photos into mini tiles.
+        // 2x2 axis-aligned supersampling avoids shimmer when downscaling sharp photos into mini tiles.
         std::array<float, 4> premul{};
         for (const auto& [ox, oy] :
              {std::pair{-step, -step}, std::pair{step, -step}, std::pair{-step, step}, std::pair{step, step}}) {
@@ -240,10 +240,15 @@ std::vector<luciole::FolderThumbnailCandidate> luciole::discoverFolderCandidates
     return {};
   }
   if (const auto custom = customFolderIcon(folderPath)) {
-    // Only suppress folder collages when an actual custom image file is set on the folder.
-    if (!custom->filePath.empty() && ::access(custom->filePath.c_str(), R_OK) == 0) {
-      logDebug("[thumbnail] skipping folder collage for custom image icon: {}", folderPath);
-      return {};
+    // Only suppress folder collages when an actual local custom image file is set on the folder.
+    if (!custom->filePath.empty()
+        && !(policy == ThumbnailPolicy::Local && networkFilesystem && networkFilesystem(custom->filePath))) {
+      struct stat customStat{};
+      if (::lstat(custom->filePath.c_str(), &customStat) == 0 && S_ISREG(customStat.st_mode)
+          && ::access(custom->filePath.c_str(), R_OK) == 0) {
+        logDebug("[thumbnail] skipping folder collage for custom image icon: {}", folderPath);
+        return {};
+      }
     }
   }
   std::vector<FolderThumbnailCandidate> direct;
@@ -261,6 +266,9 @@ std::vector<luciole::FolderThumbnailCandidate> luciole::discoverFolderCandidates
     for (const auto& subdir : subdirs) {
       if (direct.size() >= maxCandidates || g_cancellable_is_cancelled(cancel)) {
         break;
+      }
+      if (policy == ThumbnailPolicy::Local && networkFilesystem && networkFilesystem(subdir)) {
+        continue;
       }
       std::vector<FolderThumbnailCandidate> nested;
       scanDirectory(subdir, thumbnailers, cancel, kMaxSubdirEntries, nested, nullptr);
@@ -282,7 +290,7 @@ luciole::statFolderCandidate(const FolderThumbnailCandidate& candidate, GCancell
     return std::nullopt;
   }
   struct stat st{};
-  if (::lstat(candidate.path.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+  if (::lstat(candidate.path.c_str(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 || st.st_mtim.tv_sec < 0) {
     return std::nullopt;
   }
   DirectoryEntry entry;
@@ -312,6 +320,9 @@ LoadedImageFile luciole::composeFolderCollage(std::span<const LoadedImageFile> t
   const float gap = static_cast<float>(std::max(2, std::min(width, height) / 24));
   const float halfW = (fw - gap) * 0.5F;
   const float halfH = (fh - gap) * 0.5F;
+  if ((count >= 2 && halfW <= 0.0F) || (count >= 3 && halfH <= 0.0F)) {
+    return {};
+  }
   if (count == 1) {
     drawSlot(output, tiles[0], {0.0F, 0.0F, fw, fh});
   } else if (count == 2) {
