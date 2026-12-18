@@ -4174,15 +4174,11 @@ popup_chrome::Geometry BrowserPage::dialogGeometry(Flex& content) {
   m_propertiesController.layoutDialog(width);
   LayoutConstraints constraints;
   constraints.setExactWidth(width);
-  const float height = std::ceil(
-      std::max(
-          1.0F,
-          std::min(
-              content.measure(renderer, constraints).height,
-              static_cast<float>(m_surface->height()) - kDialogMargin * 2.0F
-          )
-      )
-  );
+  const float availableHeight = static_cast<float>(m_surface->height()) - kDialogMargin * 2.0F;
+  const float maxHeight = m_activePopup.kind() == ActivePopup::Kind::Properties
+      ? std::min(560.0F, availableHeight)
+      : availableHeight;
+  const float height = std::ceil(std::max(1.0F, std::min(content.measure(renderer, constraints).height, maxHeight)));
   return popup_chrome::computeGeometry(width, height, kDialogShadow, Style::popupShadowsEnabled());
 }
 
@@ -4260,6 +4256,11 @@ void BrowserPage::showDialog(
 void BrowserPage::layoutDialogFrame() {
   const auto chrome = dialogGeometry(*m_activePopup.root());
   if (m_dialogWindow != nullptr) {
+    if (chrome.contentWidth != m_dialogWindow->width() || chrome.contentHeight != m_dialogWindow->height()) {
+      const bool resizePending = std::exchange(m_dialogResizePending, false);
+      (void)m_dialogWindow->resize(chrome.contentWidth, chrome.contentHeight, false);
+      m_dialogResizePending = resizePending;
+    }
     return;
   }
   if (chrome.surfaceWidth != m_popupSurface->width() || chrome.surfaceHeight != m_popupSurface->height()) {
@@ -4356,7 +4357,7 @@ void BrowserPage::openWindowedDialog(
       .minWidth = width,
       .minHeight = height,
       .title = std::move(title),
-      .appId = choosing() ? "dev.noctalia.luciole-chooser" : "dev.noctalia.luciole",
+      .appId = {},
       .parent = m_surface->xdgToplevel(),
   };
   if (!m_dialogWindow->initialize(m_connection.outputForSurface(m_surface->wlSurface()), config)) {
