@@ -2023,7 +2023,7 @@
       "label": "Calculate Folder Sizes"
     },
     "folder-thumbnails": {
-      "hint": "Show preview thumbnails of files inside folders",
+      "hint": "Show preview thumbnails of files inside folders; can also be toggled per folder via right-click -> Folder View",
       "label": "Folder Thumbnails"
     },
     "folder-tree": {
