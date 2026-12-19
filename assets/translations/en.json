@@ -367,6 +367,7 @@
     "error": {
       "backend-failed": "Archive backend failed.",
       "cancelled": "Archive operation cancelled.",
+      "damaged": "The archive is damaged or incomplete.",
       "expanded-size-limit": "Archive exceeds the expanded-size limit.",
       "extract-start-failed": "Could not start extraction.",
       "item-open-failed": "Could not open archive item",

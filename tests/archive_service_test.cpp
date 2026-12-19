@@ -1022,6 +1022,22 @@ namespace {
     TEST_CHECK(service.extract(location(truncated), location(dest)));
     wait(service, pump);
     TEST_CHECK(service.error() && !fs::exists(dest));
+    // libarchive reports some truncated ZIP headers without a message; those read as damaged, not a backend failure.
+    const auto zip = fixture.root / "truncated-source.zip";
+    makeArchive(zip, {{"d/", {}, {}, AE_IFDIR}, {"d/file", std::string(512, 'x'), {}}}, ARCHIVE_FORMAT_ZIP);
+    const auto bytes = read(zip);
+    const auto cut = fixture.root / "truncated.zip";
+    bool damaged = false;
+    for (std::size_t size = 1; size < bytes.size(); ++size) {
+      write(cut, bytes.substr(0, size));
+      TEST_CHECK(service.inspect(location(cut)));
+      wait(service, pump);
+      if (service.error()) {
+        TEST_CHECK(service.error()->message != i18n::tr("archive.error.backend-failed"));
+        damaged = damaged || service.error()->message == i18n::tr("archive.error.damaged");
+      }
+    }
+    TEST_CHECK(damaged);
   }
   void testLinksAndSelection(const Fixture& fixture, Pump& pump) {
     const auto source = fixture.root / "links.tar";
