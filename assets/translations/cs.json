@@ -1497,8 +1497,6 @@
       "truncated": "Zkráceno"
     },
     "tooltip": {
-      "bytes": "{count} bajt",
-      "bytes-plural": "{count} bajtů",
       "metadata-unavailable": "Metadata nejsou k dispozici",
       "source-changed": "Tato položka se změnila",
       "status": "Stav",

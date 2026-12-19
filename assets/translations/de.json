@@ -1498,8 +1498,6 @@
       "truncated": "Gekürzt"
     },
     "tooltip": {
-      "bytes": "{count} Byte",
-      "bytes-plural": "{count} Bytes",
       "metadata-unavailable": "Metadaten nicht verfügbar",
       "source-changed": "Dieses Element hat sich geändert",
       "status": "Status",
