@@ -80,6 +80,7 @@ namespace luciole {
 
     const DirectorySnapshot& snapshot() const { return m_snapshot; }
     std::uint64_t projectionRevision() const noexcept { return m_projectionRevision; }
+    bool insertedAfter(EntryId id, std::uint64_t generation) const;
     const std::vector<EntryId>& rows() const { return m_rows; }
     const DirectoryEntry* entry(EntryId id) const;
     // Returns the entry only if its facts are already loaded, without requesting metadata.
@@ -113,6 +114,7 @@ namespace luciole {
   private:
     // Per-entry keys live NUL-terminated in m_keyText; presentations hold offsets.
     struct Presentation {
+      std::uint64_t firstSeen = 0;
       std::uint32_t sortKey = 0;
       // kNoKey when the folded display name equals the display name; see filterText().
       std::uint32_t filterKey = kNoKey;
