@@ -197,6 +197,7 @@ namespace luciole {
     LandscapeThumbnailScale,
     ShowEmblems,
     SelectionGutters,
+    ThumbnailCheckerboard,
     SidebarWidth,
     SidebarDensity,
     SidebarScale,
@@ -350,6 +351,7 @@ namespace luciole {
     static constexpr PreferenceKey<int> LandscapeThumbnailScale{Id::LandscapeThumbnailScale};
     static constexpr PreferenceKey<bool> ShowEmblems{Id::ShowEmblems};
     static constexpr PreferenceKey<bool> SelectionGutters{Id::SelectionGutters};
+    static constexpr PreferenceKey<bool> ThumbnailCheckerboard{Id::ThumbnailCheckerboard};
     static constexpr PreferenceKey<int> SidebarWidth{Id::SidebarWidth};
     static constexpr PreferenceKey<luciole::ViewDensity> SidebarDensity{Id::SidebarDensity};
     static constexpr PreferenceKey<int> SidebarScale{Id::SidebarScale};

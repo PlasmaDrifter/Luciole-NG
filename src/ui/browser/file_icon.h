@@ -24,6 +24,7 @@ namespace luciole {
     void setLandscapeThumbnailScale(int percent);
     void setThumbnailsEnabled(bool enabled);
     void setFolderThumbnailOverride(std::optional<bool> enabled);
+    void setCheckerboard(bool enabled);
     void setThumbnailVisible(bool visible);
     void releaseFile(Renderer& renderer);
     ~FileIcon() override;
@@ -86,6 +87,7 @@ namespace luciole {
     SharedTextureCache::Lease m_collageTexture;
     SharedTextureCache::Lease m_pendingCollageTexture;
     std::shared_ptr<const LoadedImageFile> m_requestedCollagePixels;
+    bool m_checkerboardEnabled = true;
     bool m_requestedCheckerboard = false;
     bool m_textureCheckerboard = false;
     bool m_textureSymbolic = false;

@@ -599,6 +599,10 @@ namespace {
       describe(P::ShowEmblems, "show_emblems", [](S& s) -> auto& { return s.presentation.showEmblems; }),
       describe(P::SelectionGutters, "selection_gutters", [](S& s) -> auto& { return s.presentation.selectionGutters; }),
       describe(
+          P::ThumbnailCheckerboard, "thumbnail_checkerboard",
+          [](S& s) -> auto& { return s.presentation.thumbnailCheckerboard; }
+      ),
+      describe(
           P::SidebarWidth, "sidebar_width", [](S& s) -> auto& { return s.sidebarWidth; },
           {between<luciole::kMinSidebarWidth, luciole::kMaxSidebarWidth>,
            "expected integer sidebar width from 160 to 400"}

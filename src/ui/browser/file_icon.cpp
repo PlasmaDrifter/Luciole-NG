@@ -203,6 +203,13 @@ void luciole::FileIcon::setFolderThumbnailOverride(std::optional<bool> enabled) 
     markLayoutDirty();
   }
 }
+void luciole::FileIcon::setCheckerboard(bool enabled) {
+  if (m_checkerboardEnabled != enabled) {
+    m_checkerboardEnabled = enabled;
+    m_requestedPixels.reset(); // Re-run updateArtwork so the backdrop follows the setting.
+    markLayoutDirty();
+  }
+}
 void luciole::FileIcon::setThumbnailVisible(bool visible) {
   if (m_thumbnailVisible != visible) {
     m_thumbnailVisible = visible;
@@ -300,7 +307,8 @@ void luciole::FileIcon::updateArtwork(const std::shared_ptr<const FileIconImage>
 
   if (!sameItem || asset->pixels != m_requestedPixels) {
     m_pendingTexture.reset();
-    m_requestedCheckerboard = asset == m_thumbnail && !asset->symbolic && asset->hasTransparency;
+    m_requestedCheckerboard =
+        m_checkerboardEnabled && asset == m_thumbnail && !asset->symbolic && asset->hasTransparency;
 
     const PreparedTextureRequest request{
         .source = asset->sourceKey, .revision = asset->revision, .mipmap = m_previewHeight > 0

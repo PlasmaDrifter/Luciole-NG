@@ -158,6 +158,7 @@ namespace {
       m_icon->setLandscapeThumbnailScale(100);
       m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_icon->setFolderThumbnailOverride(folderThumbnailOverride);
+      m_icon->setCheckerboard(presentation.thumbnailCheckerboard);
       m_name->setText(tree.status.empty() ? entry.displayName() : entry.displayName() + " · " + tree.status);
       m_name->setEllipsize(
           presentation.filenameTruncation == luciole::FilenameTruncation::Middle ? TextEllipsize::Middle
@@ -379,6 +380,7 @@ namespace {
       m_icon->setLandscapeThumbnailScale(presentation.landscapeThumbnailScale);
       m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_icon->setFolderThumbnailOverride(folderThumbnailOverride);
+      m_icon->setCheckerboard(presentation.thumbnailCheckerboard);
       const std::array captionText{
           presentation.captions.size ? fileSize(entry) : std::string{},
           presentation.captions.type ? std::string(typeLabel) : std::string{},
