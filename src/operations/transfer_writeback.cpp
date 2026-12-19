@@ -173,12 +173,6 @@ namespace luciole::transfer {
     return it->second;
   }
 
-  bool Writeback::isFuseBlock(int directory) {
-    // Block-backed FUSE has a real device number, so classify() can skip mountinfo on these volumes.
-    const auto mount = resolveMount(directory, m_mountinfo, ops.mountinfo);
-    return mount && mount->type == "fuseblk";
-  }
-
   bool Writeback::refusesWindowsNames(int directory) {
     const auto mount = resolveMount(directory, m_mountinfo, ops.mountinfo);
     return mount

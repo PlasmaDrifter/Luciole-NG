@@ -227,6 +227,12 @@ namespace luciole::transfer {
           requireUnchanged(source.metadata, info(source.parent.get(), source.name));
           requireUnchanged(*replace, info(destination, target));
           if (renameExchange(source.parent.get(), source.name.c_str(), destination, target.c_str()) != 0) {
+            if (errno == EINVAL || errno == EOPNOTSUPP || errno == ENOSYS) {
+              if (work.discardPreparedMove) {
+                work.discardPreparedMove(proof);
+              }
+              throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.staging.replace-unsupported"));
+            }
             if (errno != EXDEV) {
               fail("transfer.staging.exchange-failed");
             }
@@ -282,8 +288,7 @@ namespace luciole::transfer {
         }
         return NativeMove::Done;
       }
-      // NTFS-3G refuses no-replace renames even within the volume; copy and remove like across devices.
-      if (errno == EXDEV || ((errno == EINVAL || errno == EOPNOTSUPP) && work.writeback.isFuseBlock(destination))) {
+      if (errno == EXDEV) {
         if (work.onRenameFallback) {
           work.onRenameFallback();
         }
@@ -342,95 +347,8 @@ namespace luciole::transfer {
       return result;
     }
 
-    bool matchesLinkedCopy(Tree& created, Tree& proof) {
-      if (created.name != proof.name || !sameFileRevision(created.metadata, proof.metadata)) {
-        return false;
-      }
-      std::ranges::sort(created.children, {}, &Tree::name);
-      std::ranges::sort(proof.children, {}, &Tree::name);
-      return std::ranges::equal(created.children, proof.children, matchesLinkedCopy);
-    }
-
-    bool needsLinks(const Tree& tree) {
-      return !S_ISDIR(tree.metadata.st_mode) || std::ranges::any_of(tree.children, needsLinks);
-    }
-
-    // Some fuseblk mounts reject hard links. Check in private before creating the first public folder.
-    void checkFolderLinks(int stage) {
-      auto probe = opened(::openat(stage, "link-source", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600));
-      if (probe.close() != 0) {
-        fail("transfer.copy.close-failed");
-      }
-      if (::linkat(stage, "link-source", stage, "link-target", 0) != 0) {
-        if (errno == EPERM || errno == EOPNOTSUPP || errno == ENOSYS) {
-          throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.staging.links-unsupported"));
-        }
-        fail("transfer.staging.place-failed");
-      }
-      if (::unlinkat(stage, "link-target", 0) != 0 || ::unlinkat(stage, "link-source", 0) != 0) {
-        fail("transfer.copy.clean-temp-item");
-      }
-    }
-
-    std::optional<TransferResult> placeLinkedCopy(
-        const Node& node, int destination, const std::string& target, const Stage& stage, Tree& tree, bool copy,
-        Work& work
-    ) {
-      if (S_ISDIR(tree.metadata.st_mode) && needsLinks(tree)) {
-        checkFolderLinks(stage.fd());
-      }
-      return copyExclusively(node, target, "transfer.staging.partial-copy", [&](bool& published, const Location& path) {
-        linkStagedCopy(stage.fd(), destination, target, tree, work, published);
-        auto* history = work.operationHistory;
-        if (!history && copy && work.prepareCopy) {
-          // Retaining a copy for Undo needs the same no-replace rename this mount just refused.
-          if (!work.linkedCopyHistory) {
-            work.linkedCopyHistory.emplace(TransferAction::Copy, work.token, work.history);
-          }
-          history = &*work.linkedCopyHistory;
-          ++work.linkedCopies;
-        }
-        if (history) {
-          // Folders have new inodes. Never let Undo adopt unrelated files added during publication.
-          const auto proof = history->prepareNative(node.source.location, path, destination, target);
-          history->published(proof, false, [&](Tree& actual) { return matchesLinkedCopy(tree, actual); });
-        }
-      });
-    }
-
-    // A linked move removes its sources only after flushMoves() has verified the published copy.
-    std::optional<TransferResult> placeLinked(
-        Node& node, int destination, const std::string& target, const Stage& stage, std::optional<Tree>& tree,
-        TransferAction action, Writeback::Volume& volume, Work& work
-    ) {
-      const bool move = action == TransferAction::Move;
-      // Linking rewrites the tree to the published copy; source removal needs the original.
-      auto sourceTree = move ? tree : std::nullopt;
-      auto result = placeLinkedCopy(node, destination, target, stage, *tree, !move, work);
-      if (result) {
-        work.writeback.published(volume, node.result, move);
-        if (move && !result->error) {
-          queueSourceRemoval(node, std::move(*sourceTree), volume, nullptr, std::move(tree), work);
-          result->outcome = TransferOutcome::Moved;
-        }
-      }
-      return result;
-    }
-
-    // Move Undo proofs assume a rename out of the stage, but NTFS-3G publishes through links. Like rclone,
-    // the whole job then goes without Undo rather than offering it for part of the move.
-    void dropLinkedMoveHistory(int destination, TransferAction action, Work& work) {
-      if (action == TransferAction::Move && work.writeback.isFuseBlock(destination)) {
-        work.operationHistory = nullptr;
-        work.prepareCopiedMove = {};
-      }
-    }
-
-    enum class Placement { Renamed, Conflict, LinkCopy };
-    Placement placeStaged(
-        const Stage& stage, int destination, const std::string& target, bool replacing, TransferAction action,
-        Work& work
-    ) {
+    enum class Placement { Renamed, Conflict };
+    Placement placeStaged(const Stage& stage, int destination, const std::string& target, bool replacing) {
       const int status = replacing ? renameExchange(stage.fd(), "item", destination, target.c_str())
                                    : renameNoReplace(stage.fd(), "item", destination, target.c_str());
       if (status == 0) {
@@ -440,14 +358,9 @@ namespace luciole::transfer {
       if (error == EEXIST || (replacing && error == ENOENT)) {
         return Placement::Conflict;
       }
-      // NTFS-3G rejects both flags. Only new items can use exclusive links (testFuseBlockCopy).
-      if (action != TransferAction::Link
-          && (error == EINVAL || error == EOPNOTSUPP)
-          && work.writeback.isFuseBlock(destination)) {
-        if (replacing) {
-          throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.staging.replace-unsupported"));
-        }
-        return Placement::LinkCopy;
+      // No-replace renames have a fallback (renameNoReplace); an atomic exchange has none.
+      if (replacing && (error == EINVAL || error == EOPNOTSUPP || error == ENOSYS)) {
+        throwFileError(FileErrorKind::Unsupported, i18n::tr("transfer.staging.replace-unsupported"));
       }
       errno = error;
       fail("transfer.staging.place-failed");
@@ -513,8 +426,6 @@ namespace luciole::transfer {
           }
           if (work.operationHistory) {
             work.operationHistory->beforeTransfer(source.location, binding.location.child(target));
-          } else if (work.linkedCopyHistory) {
-            work.linkedCopyHistory->beforeTransfer(source.location, binding.location.child(target));
           }
           if (action != TransferAction::Move) {
             break;
@@ -533,7 +444,6 @@ namespace luciole::transfer {
         if (replace || action == TransferAction::Move) {
           work.writeback.pin(*volume, destination);
         }
-        dropLinkedMoveHistory(destination, action, work);
         Stage stage(destination, work, *binding.location.nativePath());
         work.metadataIncomplete = false;
         bool published = false;
@@ -607,16 +517,8 @@ namespace luciole::transfer {
                 : nullptr;
             work.check();
             checkReplacementSource(source, action, replace);
-            const auto placed = placeStaged(stage, destination, target, replace.has_value(), action, work);
+            const auto placed = placeStaged(stage, destination, target, replace.has_value());
             if (placed != Placement::Renamed) {
-              if (placed == Placement::LinkCopy) {
-                if (auto linked = placeLinked(node, destination, target, stage, tree, action, *volume, work)) {
-                  published = true;
-                  deferred = linked->outcome == Moved;
-                  result = std::move(*linked);
-                  break;
-                }
-              }
               replace.reset();
               if (!chooseTarget(source, destination, work, target, keepBoth, number, replace, merging, binding, true)) {
                 result.outcome = Skipped;
