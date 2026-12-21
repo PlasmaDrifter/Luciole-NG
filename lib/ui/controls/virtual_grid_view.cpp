@@ -841,7 +841,10 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
     }
   }
 
-  if (idx == m_hoveredIndex && overlayIdx == m_hoveredOverlayIndex) {
+  const bool rowHover = m_flow != VirtualGridFlow::ColumnMajorHorizontal && m_layoutColumns == 1;
+  const auto hoverIdx = rowHover ? indexAt(localX, localY, false) : idx;
+
+  if (hoverIdx == m_hoveredIndex && overlayIdx == m_hoveredOverlayIndex) {
     return;
   }
 
@@ -853,7 +856,7 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
     setOverlayHoveredForIndex(*overlayIdx, true);
   }
 
-  m_hoveredIndex = idx;
+  m_hoveredIndex = hoverIdx;
   m_hoveredOverlayIndex = overlayIdx;
   markLayoutDirty();
 }

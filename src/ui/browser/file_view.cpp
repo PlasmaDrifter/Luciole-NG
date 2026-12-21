@@ -376,7 +376,7 @@ namespace {
       m_icon->bindFile(entry, itemContent(chosen, hover, ColorRole::OnSurface));
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       m_icon->setVideoExtensionBadge(presentation.videoExtensionBadge);
-      m_icon->setLandscapeThumbnailScale(100);
+      m_icon->setLandscapeThumbnailScale(presentation.landscapeThumbnailScale);
       m_icon->setThumbnailsEnabled(thumbnailsEnabled);
       m_icon->setFolderThumbnailOverride(folderThumbnailOverride);
       const std::array captionText{
