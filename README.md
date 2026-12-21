@@ -85,6 +85,32 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 
 ## Install and Build
 
+### Dependencies
+
+`./install.sh` checks required build tools, libraries, headers (`stb/stb_image_resize2.h`), and install directory permissions before building, and prints the missing items if anything is not installed.
+
+**Arch Linux / Omarchy:**
+
+```sh
+sudo pacman -S --needed base-devel meson ninja pkgconf \
+  wayland wayland-protocols libglvnd \
+  glib2 freetype2 fontconfig cairo pango harfbuzz libxkbcommon \
+  gdk-pixbuf2 librsvg libpng libarchive xz acl curl libxml2 \
+  tomlplusplus nlohmann-json stb
+```
+
+**Fedora:**
+
+```sh
+sudo dnf install gcc-c++ meson ninja-build pkgconf-pkg-config \
+  wayland-devel wayland-protocols-devel libglvnd-devel \
+  glib2-devel freetype-devel fontconfig-devel cairo-devel pango-devel harfbuzz-devel libxkbcommon-devel \
+  gdk-pixbuf2-devel librsvg2-devel libpng-devel libarchive-devel xz-devel libacl-devel \
+  libcurl-devel libxml2-devel tomlplusplus-devel json-devel stb_image_resize2-devel
+```
+
+For Trash, network locations, and media/PDF thumbnails, also install the relevant runtime helpers (such as `gvfs`, `glib-networking`, `ffmpeg`, `ffmpegthumbnailer`, `poppler`, and `7zip`). See [PACKAGING.md](PACKAGING.md#dependencies) for the full dependency list.
+
 You only need **one** of the options below depending on whether you want to install the app or work on the source code.
 
 ### Option 1: Install for Desktop Use (Recommended)

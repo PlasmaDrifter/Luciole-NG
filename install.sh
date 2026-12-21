@@ -60,6 +60,188 @@ APP_DIR="${DATA_DIR}/applications"
 ICON_DIR="${DATA_DIR}/icons/hicolor/scalable/apps"
 BIN_PATH="${PREFIX}/bin/luciole"
 
+check_meson_version() {
+  local ver major minor
+  ver="$(meson --version 2>/dev/null || true)"
+  if [[ -z "${ver}" ]]; then
+    return 1
+  fi
+  IFS='.' read -r major minor _ <<<"${ver}"
+  if [[ ! "${major}" =~ ^[0-9]+$ || ! "${minor}" =~ ^[0-9]+$ ]]; then
+    return 0
+  fi
+  if ((major < 1 || (major == 1 && minor < 1))); then
+    return 1
+  fi
+  return 0
+}
+
+find_cxx() {
+  local candidate
+  for candidate in "${CXX:-}" c++ g++ clang++; do
+    if [[ -n "${candidate}" ]] && command -v "${candidate}" >/dev/null 2>&1; then
+      printf '%s\n' "${candidate}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+check_dependencies() {
+  local missing_tools=()
+  local missing_pkgs=()
+  local missing_headers=()
+  local cxx=""
+
+  if ! command -v meson >/dev/null 2>&1; then
+    missing_tools+=("meson (>= 1.1)")
+  elif ! check_meson_version; then
+    missing_tools+=("meson >= 1.1 (found $(meson --version 2>/dev/null || echo unknown))")
+  fi
+
+  if ! command -v ninja >/dev/null 2>&1; then
+    missing_tools+=("ninja")
+  fi
+
+  if ! command -v pkg-config >/dev/null 2>&1; then
+    missing_tools+=("pkg-config")
+  fi
+
+  if ! command -v wayland-scanner >/dev/null 2>&1; then
+    missing_tools+=("wayland-scanner")
+  fi
+
+  if ! command -v "${CC:-cc}" >/dev/null 2>&1 && ! command -v gcc >/dev/null 2>&1 && ! command -v clang >/dev/null 2>&1; then
+    missing_tools+=("C compiler (gcc or clang)")
+  fi
+
+  if cxx="$(find_cxx)"; then
+    :
+  else
+    missing_tools+=("C++23 compiler (g++ or clang++)")
+  fi
+
+  if command -v pkg-config >/dev/null 2>&1; then
+    local spec
+    local required_pc=(
+      "wayland-protocols >= 1.49"
+      "wayland-client"
+      "wayland-egl"
+      "wayland-cursor"
+      "gio-2.0 >= 2.76"
+      "gio-unix-2.0 >= 2.76"
+      "glib-2.0"
+      "libcurl >= 7.85"
+      "libxml-2.0 >= 2.9"
+      "freetype2"
+      "fontconfig"
+      "cairo"
+      "cairo-ft"
+      "pango >= 1.50"
+      "pangocairo"
+      "pangoft2"
+      "harfbuzz"
+      "xkbcommon"
+      "gdk-pixbuf-2.0 >= 2.42"
+      "librsvg-2.0"
+      "libpng"
+      "libarchive"
+      "liblzma"
+      "libacl"
+      "tomlplusplus >= 3.4"
+      "nlohmann_json"
+    )
+    for spec in "${required_pc[@]}"; do
+      if ! pkg-config --exists "${spec}" 2>/dev/null; then
+        missing_pkgs+=("${spec}")
+      fi
+    done
+
+    if ! pkg-config --exists egl 2>/dev/null \
+      && ! pkg-config --exists wayland-egl 2>/dev/null \
+      && ! pkg-config --exists epoxy 2>/dev/null; then
+      missing_pkgs+=("egl (or wayland-egl / epoxy)")
+    fi
+    if ! pkg-config --exists glesv2 2>/dev/null \
+      && ! pkg-config --exists epoxy 2>/dev/null; then
+      missing_pkgs+=("glesv2 (or epoxy)")
+    fi
+  fi
+
+  if [[ -n "${cxx}" ]]; then
+    if ! printf '#include <stb/stb_image_resize2.h>\n' | "${cxx}" -fsyntax-only -x c++ - >/dev/null 2>&1; then
+      missing_headers+=("stb/stb_image_resize2.h")
+    fi
+  elif [[ ! -f /usr/include/stb/stb_image_resize2.h && ! -f /usr/local/include/stb/stb_image_resize2.h ]]; then
+    missing_headers+=("stb/stb_image_resize2.h")
+  fi
+
+  if ((${#missing_tools[@]} == 0 && ${#missing_pkgs[@]} == 0 && ${#missing_headers[@]} == 0)); then
+    return 0
+  fi
+
+  echo "error: missing required build dependencies for Luciole-NG:" >&2
+  if ((${#missing_tools[@]} > 0)); then
+    echo "  Tools:" >&2
+    printf '    - %s\n' "${missing_tools[@]}" >&2
+  fi
+  if ((${#missing_pkgs[@]} > 0)); then
+    echo "  pkg-config modules:" >&2
+    printf '    - %s\n' "${missing_pkgs[@]}" >&2
+  fi
+  if ((${#missing_headers[@]} > 0)); then
+    echo "  Headers:" >&2
+    printf '    - %s\n' "${missing_headers[@]}" >&2
+  fi
+  echo "" >&2
+
+  if command -v pacman >/dev/null 2>&1; then
+    cat >&2 <<'EOF'
+Install missing build dependencies on Arch Linux / Omarchy with:
+  sudo pacman -S --needed base-devel meson ninja pkgconf \
+    wayland wayland-protocols libglvnd \
+    glib2 freetype2 fontconfig cairo pango harfbuzz libxkbcommon \
+    gdk-pixbuf2 librsvg libpng libarchive xz acl curl libxml2 \
+    tomlplusplus nlohmann-json stb
+EOF
+  elif command -v dnf >/dev/null 2>&1; then
+    cat >&2 <<'EOF'
+Install missing build dependencies on Fedora with:
+  sudo dnf install gcc-c++ meson ninja-build pkgconf-pkg-config \
+    wayland-devel wayland-protocols-devel libglvnd-devel \
+    glib2-devel freetype-devel fontconfig-devel cairo-devel pango-devel harfbuzz-devel libxkbcommon-devel \
+    gdk-pixbuf2-devel librsvg2-devel libpng-devel libarchive-devel xz-devel libacl-devel \
+    libcurl-devel libxml2-devel tomlplusplus-devel json-devel stb_image_resize2-devel
+EOF
+  else
+    echo "See ${SCRIPT_DIR}/PACKAGING.md#dependencies for the full dependency list." >&2
+  fi
+  return 1
+}
+
+check_writable_install_dir() {
+  local dir="$1"
+  local probe="${dir}"
+  while [[ ! -e "${probe}" && "${probe}" != "/" ]]; do
+    probe="$(dirname -- "${probe}")"
+  done
+  if [[ ! -w "${probe}" ]]; then
+    echo "error: install directory is not writable by $(id -un): ${probe}" >&2
+    echo "Fix ownership before running ./install.sh, for example:" >&2
+    echo "  sudo chown -R \"\$(id -un):\$(id -gn)\" \"${probe}\"" >&2
+    return 1
+  fi
+  return 0
+}
+
+check_dependencies
+
+if [[ "${PREFIX}" == "${DEFAULT_PREFIX}" ]]; then
+  check_writable_install_dir "${PREFIX}/bin"
+  check_writable_install_dir "${APP_DIR}"
+  check_writable_install_dir "${ICON_DIR}"
+fi
+
 setup_args=("${BUILD_DIR}" "${SCRIPT_DIR}" --buildtype=release -Db_lto=true --prefix "${PREFIX}")
 if [[ -f "${BUILD_DIR}/meson-private/coredata.dat" ]]; then
   setup_args+=(--reconfigure)
