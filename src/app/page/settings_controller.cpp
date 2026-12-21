@@ -6,6 +6,7 @@
 #include "config/keybinds.h"
 #include "config/view_preference_writer.h"
 #include "core/input/key_modifiers.h"
+#include "i18n/i18n.h"
 #include "platform/desktop_integration.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
@@ -83,7 +84,7 @@ void SettingsController::toggle() {
   m_view = root.get();
   sync();
   m_view->setCompact(m_page.dialogWidth(DialogWidth::Large) < 720.0F);
-  m_page.showDialog(std::move(root), DialogWidth::Large, PopupDismiss::Explicit, true);
+  m_page.showDialog(std::move(root), DialogWidth::Large, PopupDismiss::Explicit, true, i18n::tr("common.settings"));
   if (!m_page.popupSurface()) {
     m_view = nullptr;
     return;

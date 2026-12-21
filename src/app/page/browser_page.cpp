@@ -4365,7 +4365,7 @@ void BrowserPage::openWindowedDialog(
       .minWidth = width,
       .minHeight = height,
       .title = std::move(title),
-      .appId = {},
+      .appId = "dev.noctalia.luciole-dialog",
       .parent = m_surface->xdgToplevel(),
   };
   if (!m_dialogWindow->initialize(m_connection.outputForSurface(m_surface->wlSurface()), config)) {
