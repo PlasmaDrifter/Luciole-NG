@@ -791,7 +791,8 @@ void VirtualGridView::onScrollChanged(float offset) {
 void VirtualGridView::onPointerEnter(float localX, float localY) { onPointerMotion(localX, localY); }
 
 void VirtualGridView::onPointerMotion(float localX, float localY) {
-  const auto idx = indexAt(localX, localY);
+  const bool contentOnly = m_flow == VirtualGridFlow::ColumnMajorHorizontal || m_layoutColumns != 1;
+  const auto idx = indexAt(localX, localY, contentOnly);
 
   if (m_adapterPointerCapture && m_adapter != nullptr) {
     // A held press only becomes a drag once the pointer has travelled the same
@@ -841,10 +842,7 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
     }
   }
 
-  const bool rowHover = m_flow != VirtualGridFlow::ColumnMajorHorizontal && m_layoutColumns == 1;
-  const auto hoverIdx = rowHover ? indexAt(localX, localY, false) : idx;
-
-  if (hoverIdx == m_hoveredIndex && overlayIdx == m_hoveredOverlayIndex) {
+  if (idx == m_hoveredIndex && overlayIdx == m_hoveredOverlayIndex) {
     return;
   }
 
@@ -856,7 +854,7 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
     setOverlayHoveredForIndex(*overlayIdx, true);
   }
 
-  m_hoveredIndex = hoverIdx;
+  m_hoveredIndex = idx;
   m_hoveredOverlayIndex = overlayIdx;
   markLayoutDirty();
 }
@@ -894,7 +892,8 @@ void VirtualGridView::onPoolTooltipLeave(std::size_t slot) {
 
 void VirtualGridView::onPointerPress(float localX, float localY) {
   m_externalDragScrollDelta = 0;
-  const auto idx = indexAt(localX, localY);
+  const bool contentOnly = m_flow == VirtualGridFlow::ColumnMajorHorizontal || m_layoutColumns != 1;
+  const auto idx = indexAt(localX, localY, contentOnly);
   if (!idx.has_value()) {
     cancelPointerGesture();
     if (m_adapter != nullptr && m_adapter->onBackgroundPointerPress()) {
@@ -949,7 +948,8 @@ void VirtualGridView::onPointerRelease(float localX, float localY) {
   const bool area = std::exchange(m_areaPointerCapture, false);
   m_adapterPointerCapture = false;
   m_selectionBox->setVisible(false);
-  const auto result = m_adapter->onPointerRelease(area ? std::nullopt : indexAt(localX, localY));
+  const bool contentOnly = m_flow == VirtualGridFlow::ColumnMajorHorizontal || m_layoutColumns != 1;
+  const auto result = m_adapter->onPointerRelease(area ? std::nullopt : indexAt(localX, localY, contentOnly));
   markLayoutDirty();
   if (result.rebind) {
     notifyDataChanged();
@@ -1469,7 +1469,8 @@ void VirtualGridView::updateAreaSelection(float localX, float localY) {
 
 void VirtualGridView::onSecondaryPointerPress(float localX, float localY) {
   cancelPointerGesture();
-  const auto idx = indexAt(localX, localY);
+  const bool contentOnly = m_flow == VirtualGridFlow::ColumnMajorHorizontal || m_layoutColumns != 1;
+  const auto idx = indexAt(localX, localY, contentOnly);
   if (!idx.has_value()) {
     if (m_adapter != nullptr) {
       float x = 0, y = 0;
