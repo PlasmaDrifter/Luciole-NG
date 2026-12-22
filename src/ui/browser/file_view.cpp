@@ -623,6 +623,11 @@ void luciole::FileViewAdapter::destroyTile(Node& tile) {
     }
     m_tiles.erase(found);
   }
+  // A detached view no longer receives finishLayout() to retire its catalogue rows
+  // (testCatalogueRowMovesWhileRefreshing).
+  if (m_tiles.empty()) {
+    m_catalogueRows.clear();
+  }
 }
 void luciole::FileViewAdapter::releaseTile(Node& tile, Renderer& renderer) {
   destroyTile(tile);
@@ -630,14 +635,6 @@ void luciole::FileViewAdapter::releaseTile(Node& tile, Renderer& renderer) {
     static_cast<FileTile&>(tile).releaseFile(renderer);
   } else {
     static_cast<FileRow&>(tile).releaseFile(renderer);
-  }
-}
-void luciole::FileViewAdapter::destroyTile(Node& tile) {
-  m_tiles.erase(&tile);
-  // A detached view no longer receives finishLayout() to retire its catalogue rows
-  // (testCatalogueRowMovesWhileRefreshing).
-  if (m_tiles.empty()) {
-    m_catalogueRows.clear();
   }
 }
 // Catalogue refreshes publish names before facts. The old values are for painting only:
