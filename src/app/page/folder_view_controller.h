@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 
 class PageContext;
 
@@ -34,6 +35,7 @@ public:
   std::optional<bool> folderThumbnailOverrideFor(const luciole::Location& folder) const;
   bool folderThumbnailsFor(const luciole::Location& folder) const;
   void setFolderThumbnails(const luciole::Location& folder, bool show);
+  void setFolderThumbnailsBatch(std::span<const luciole::Location> folders, bool show);
   void applyModeToFolder(const luciole::Location& folder, luciole::ViewMode mode, bool recursive);
   // Saves `sort` as the current folder's. False when per-folder views are off or no folder is open: the change is
   // then the default's.

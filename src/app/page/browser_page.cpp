@@ -2852,6 +2852,11 @@ void BrowserPage::setFolderThumbnails(const luciole::Location& folder, bool show
   m_prewarmKey = {};
 }
 
+void BrowserPage::setFolderThumbnailsBatch(std::span<const luciole::Location> folders, bool show) {
+  m_folderView.setFolderThumbnailsBatch(folders, show);
+  m_prewarmKey = {};
+}
+
 void BrowserPage::applyFolderViewMode(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
   m_folderView.applyModeToFolder(folder, mode, recursive);
 }

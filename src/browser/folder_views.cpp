@@ -229,6 +229,10 @@ void luciole::FolderViewService::setFolderThumbnails(const Location& location, b
   m_state->edit(location, [&](FolderView& view) { view.folderThumbnails = show; });
 }
 
+void luciole::FolderViewService::setFolderThumbnailsBatch(std::span<const Location> locations, bool show) {
+  m_state->editMany(locations, [&](FolderView& view) { view.folderThumbnails = show; });
+}
+
 void luciole::FolderViewService::reset(const Location& location) {
   m_state->edit(location, [](FolderView& view) { view = {}; });
 }

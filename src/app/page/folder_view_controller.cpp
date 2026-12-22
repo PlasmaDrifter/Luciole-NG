@@ -97,6 +97,17 @@ void FolderViewController::setFolderThumbnails(const luciole::Location& folder, 
   m_views->setFolderThumbnails(folder, show);
 }
 
+void FolderViewController::setFolderThumbnailsBatch(std::span<const luciole::Location> folders, bool show) {
+  if (!enabled()) {
+    m_page.actionError(i18n::tr("actions.view.per-folder-off"));
+    return;
+  }
+  if (folders.empty()) {
+    return;
+  }
+  m_views->setFolderThumbnailsBatch(folders, show);
+}
+
 void FolderViewController::applyModeToFolder(const luciole::Location& folder, luciole::ViewMode mode, bool recursive) {
   if (mode == luciole::ViewMode::Miller) {
     return;

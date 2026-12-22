@@ -31,6 +31,7 @@ namespace luciole {
     void setListIconSize(const Location& location, int size);
     void setShowThumbnails(const Location& location, bool show);
     void setFolderThumbnails(const Location& location, bool show);
+    void setFolderThumbnailsBatch(std::span<const Location> locations, bool show);
     void reset(const Location& location);
     bool busy() const;
     // The last load or save problem, or empty.

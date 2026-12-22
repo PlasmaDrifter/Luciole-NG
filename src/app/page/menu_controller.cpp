@@ -274,6 +274,23 @@ std::vector<ContextMenuControlEntry> MenuController::itemMenuEntries(const lucio
         );
       }
     }
+  } else if (!one && !trash && m_page.folderViewEnabled()) {
+    const bool allFolders = std::ranges::all_of(request.targets, [&](const auto& target) {
+      const auto* entry = model.entry(target.id);
+      if (!entry || !entry->isFolderLink()) {
+        return false;
+      }
+      const auto location = entry->navigationLocation();
+      return !location.isRecent() && location != luciole::Location::network();
+    });
+    if (allFolders) {
+      entries.push_back(
+          {.id = FolderViewMenu,
+           .label = i18n::tr("actions.menu.folder-view"),
+           .hasSubmenu = true,
+           .glyph = "layout-grid"}
+      );
+    }
   }
   addSeparator(entries);
   add(Action::CutFiles);
@@ -450,19 +467,27 @@ void MenuController::openFileMenu(std::optional<luciole::EntryId> id, float x, f
       });
     } else if (entryId == FolderViewMenu) {
       m_submenus.attach(row, entryId, [this, request, hasTarget = id.has_value()] {
-        std::optional<luciole::Location> target;
-        if (hasTarget) {
-          if (m_page.requestCurrent(request, luciole::ActionScope::Targets)) {
-            const auto* entry = m_page.browser().model().entry(request.targets.front().id);
-            if (entry && entry->isFolderLink()) {
-              target = entry->navigationLocation();
-            }
+        if (!hasTarget) {
+          if (request.folder) {
+            showFolderViewMenu(*request.folder);
           }
-        } else {
-          target = request.folder;
+          return;
         }
-        if (target) {
-          showFolderViewMenu(*target);
+        if (!m_page.requestCurrent(request, luciole::ActionScope::Targets)) {
+          return;
+        }
+        std::vector<luciole::Location> targets;
+        targets.reserve(request.targets.size());
+        for (const auto& item : request.targets) {
+          const auto* entry = m_page.browser().model().entry(item.id);
+          if (entry && entry->isFolderLink()) {
+            targets.push_back(entry->navigationLocation());
+          }
+        }
+        if (targets.size() == 1) {
+          showFolderViewMenu(targets.front());
+        } else if (targets.size() > 1) {
+          showFolderViewBatchMenu(std::move(targets));
         }
       });
     } else if (
@@ -591,6 +616,34 @@ void MenuController::showFolderViewMenu(const luciole::Location& target) {
         const auto index = static_cast<std::size_t>(recursive ? id - kSubtreeOffset : id);
         if (index < options.size()) {
           m_page.applyFolderViewMode(target, options[index].mode, recursive);
+        }
+      },
+      kOpenInSubmenuWidth
+  );
+}
+
+void MenuController::showFolderViewBatchMenu(std::vector<luciole::Location> targets) {
+  constexpr int kShowFolderThumbnailsId = 1;
+  constexpr int kHideFolderThumbnailsId = 2;
+  std::vector<ContextMenuControlEntry> entries;
+  entries.push_back({.label = i18n::tr("actions.menu.selected-folders"), .header = true});
+  entries.push_back(
+      {.id = kShowFolderThumbnailsId,
+       .label = i18n::tr("actions.menu.show-folder-thumbnails"),
+       .glyph = "folder"}
+  );
+  entries.push_back(
+      {.id = kHideFolderThumbnailsId,
+       .label = i18n::tr("actions.menu.hide-folder-thumbnails"),
+       .glyph = "folder-off"}
+  );
+  m_submenus.show(
+      std::move(entries),
+      [this, targets = std::move(targets)](int id) {
+        if (id == kShowFolderThumbnailsId) {
+          m_page.setFolderThumbnailsBatch(targets, true);
+        } else if (id == kHideFolderThumbnailsId) {
+          m_page.setFolderThumbnailsBatch(targets, false);
         }
       },
       kOpenInSubmenuWidth
