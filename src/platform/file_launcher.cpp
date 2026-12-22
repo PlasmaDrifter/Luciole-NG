@@ -115,12 +115,16 @@ void luciole::FileLauncher::cancelApplications() {
   }
 }
 void luciole::FileLauncher::applications(
-    std::string mime, std::function<void(ApplicationList)> callback, bool includeOther, std::string search
+    std::string mime, std::function<void(ApplicationList)> callback, bool includeOther, std::string search,
+    std::string secondaryAppId
 ) {
-  applications(std::vector{std::move(mime)}, std::move(callback), includeOther, std::move(search));
+  applications(
+      std::vector{std::move(mime)}, std::move(callback), includeOther, std::move(search), std::move(secondaryAppId)
+  );
 }
 void luciole::FileLauncher::applications(
-    std::vector<std::string> types, std::function<void(ApplicationList)> callback, bool includeOther, std::string search
+    std::vector<std::string> types, std::function<void(ApplicationList)> callback, bool includeOther, std::string search,
+    std::string secondaryAppId
 ) {
   if (types.empty()) {
     types.emplace_back("application/octet-stream");
@@ -137,6 +141,7 @@ void luciole::FileLauncher::applications(
     std::function<void(ApplicationList)> callback;
     bool includeOther;
     std::string search;
+    std::string secondaryAppId;
   };
   ++m_state->active;
   const GioPtr<GTask> task(g_task_new(
@@ -155,7 +160,10 @@ void luciole::FileLauncher::applications(
   ));
   g_task_set_task_data(
       task.get(),
-      new Query{m_state, m_state->querySerial, std::move(types), std::move(callback), includeOther, std::move(search)},
+      new Query{
+          m_state, m_state->querySerial, std::move(types), std::move(callback), includeOther, std::move(search),
+          std::move(secondaryAppId)
+      },
       [](gpointer data) { delete static_cast<Query*>(data); }
   );
   g_task_run_in_thread(task.get(), [](GTask* task, gpointer, gpointer data, GCancellable* cancel) {
@@ -198,18 +206,44 @@ void luciole::FileLauncher::applications(
         result->choices.push_back(
             {id, name, readIconSource(g_app_info_get_icon(app)),
              std::shared_ptr<GAppInfo>(G_APP_INFO(g_object_ref(app)), ObjectUnref{}), suggested,
-             defaultApp && g_app_info_equal(app, defaultApp.get())}
+             defaultApp && g_app_info_equal(app, defaultApp.get()),
+             !query.secondaryAppId.empty() && query.secondaryAppId == id}
         );
       }
       g_list_free_full(applications, g_object_unref);
     };
     append(g_app_info_get_all_for_type(query.types.front().c_str()), true);
+    // Keep the configured secondary app visible even if it is not registered as a suggested handler for this type.
+    if (!query.secondaryAppId.empty()
+        && query.types.size() == 1
+        && !seen.contains(query.secondaryAppId)
+        && !g_cancellable_is_cancelled(cancel)) {
+      if (const GioPtr<GDesktopAppInfo> desktop(g_desktop_app_info_new(query.secondaryAppId.c_str())); desktop) {
+        auto* app = G_APP_INFO(desktop.get());
+        const char* id = g_app_info_get_id(app);
+        const char* name = g_app_info_get_display_name(app);
+        if (id
+            && name
+            && (g_app_info_supports_files(app) || g_app_info_supports_uris(app))
+            && (search.empty() || foldedDisplayText(std::string(name) + " " + id).contains(search))) {
+          seen.emplace(id);
+          result->choices.push_back(
+              {id, name, readIconSource(g_app_info_get_icon(app)),
+               std::shared_ptr<GAppInfo>(G_APP_INFO(g_object_ref(app)), ObjectUnref{}), true,
+               defaultApp && g_app_info_equal(app, defaultApp.get()), true}
+          );
+        }
+      }
+    }
     if (query.includeOther && !g_cancellable_is_cancelled(cancel)) {
       append(g_app_info_get_all(), false);
     }
     std::ranges::sort(result->choices, [](const auto& left, const auto& right) {
       if (left.isDefault != right.isDefault) {
         return left.isDefault;
+      }
+      if (left.isSecondary != right.isSecondary) {
+        return left.isSecondary;
       }
       if (left.suggested != right.suggested) {
         return left.suggested;
@@ -290,6 +324,21 @@ void luciole::FileLauncher::openWith(const Location& location, const Application
 }
 void luciole::FileLauncher::openWith(const std::vector<Location>& locations, const ApplicationChoice& application) {
   State::dispatch(m_state, locations, application);
+}
+bool luciole::FileLauncher::openWithId(const std::vector<Location>& locations, const std::string& appId) {
+  if (locations.empty() || appId.empty() || appId.size() > 256 || appId.contains('\0')) {
+    return false;
+  }
+  const GioPtr<GDesktopAppInfo> desktop(g_desktop_app_info_new(appId.c_str()));
+  if (!desktop) {
+    return false;
+  }
+  auto* app = G_APP_INFO(desktop.get());
+  if (!g_app_info_supports_files(app) && !g_app_info_supports_uris(app)) {
+    return false;
+  }
+  State::dispatch(m_state, locations, applicationChoice(app));
+  return true;
 }
 void luciole::FileLauncher::State::dispatch(
     const std::shared_ptr<State>& state, const std::vector<Location>& locations, ApplicationChoice application,

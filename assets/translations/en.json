@@ -1052,13 +1052,16 @@
   },
   "launch": {
     "chooser": {
+      "default-and-secondary-entry": "{name} (Default, Middle Click)",
       "default-entry": "{name} (Default)",
       "default-saved-changed": "Default saved, but the item changed. Select it again.",
       "item-changed": "The item changed. Select it again.",
       "loading": "Loading applications…",
       "no-match": "No matching applications.",
       "search-placeholder": "Search applications…",
+      "secondary-entry": "{name} (Middle Click)",
       "set-default": "Use as Default for This File Type",
+      "set-secondary": "Use as Secondary for This File Type (Middle Click)",
       "show-other": "Show Other Applications",
       "show-suggested": "Show Suggested Applications",
       "title": "Open With",
@@ -1085,7 +1088,8 @@
       "default-change-failed": "Could not change the default application.",
       "default-not-editable": "This file type has no editable default.",
       "no-application": "No application is associated with this file.",
-      "open-failed": "Could not open this file."
+      "open-failed": "Could not open this file.",
+      "secondary-missing": "The secondary application \"{app}\" is unavailable."
     },
     "program": {
       "cancelled": "Launch cancelled.",

@@ -11,12 +11,16 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <span>
 #include <variant>
 #include <vector>
 
 namespace luciole {
+  // Maps MIME types (for example "video/mp4") to desktop application IDs opened on middle click.
+  using SecondaryAppMap = std::map<std::string, std::string>;
+
   struct BrowserSettings {
     SortOptions sort;
     ActivationMode activationMode = ActivationMode::DoubleClick;
@@ -106,6 +110,7 @@ namespace luciole {
     DetailsColumnWidths columnWidths = kDefaultDetailsColumnWidths;
     ThumbnailOptions thumbnails;
     std::string terminalCommand;
+    SecondaryAppMap secondaryApps;
     KeybindConfig keybinds;
     bool operator==(const BrowserSettings&) const = default;
   };
@@ -248,6 +253,7 @@ namespace luciole {
     ThumbnailMaxFileMib,
     ThumbnailCacheMib,
     TerminalCommand,
+    SecondaryApps,
     Keybinds,
     Count
   };
@@ -271,6 +277,7 @@ namespace luciole {
   struct BrowserPreference {
     using Id = BrowserPreferenceId;
     static constexpr PreferenceKey<std::string> TerminalCommand{Id::TerminalCommand};
+    static constexpr PreferenceKey<luciole::SecondaryAppMap> SecondaryApps{Id::SecondaryApps};
     static constexpr PreferenceKey<luciole::ActivationMode> ActivationMode{Id::ActivationMode};
     static constexpr PreferenceKey<luciole::TypingMode> TypingMode{Id::TypingMode};
     static constexpr PreferenceKey<luciole::DropAction> DropAction{Id::DropAction};
@@ -422,7 +429,7 @@ namespace luciole {
         std::monostate, bool, int, double, SortField, Grouping, ViewMode, ViewDensity, FilenameTruncation, DateFormat,
         TimeFormat, DetailsColumnOrder, ToolbarOrder, ActivationMode, TypingMode, DropAction, ThumbnailPolicy,
         ChooserStartFolder, ColorScheme, ThemePreset, OperationsButton, std::string, std::vector<std::string>,
-        KeybindConfig>
+        SecondaryAppMap, KeybindConfig>
         m_value;
   };
 

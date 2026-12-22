@@ -1657,7 +1657,10 @@ namespace {
         luciole::OverrideEdit{P::ViewMode, luciole::ViewMode::Compact},
         luciole::OverrideEdit{P::ScrollLines, 5},
         luciole::OverrideEdit{P::ShowFileTooltips, false},
-        luciole::OverrideEdit{P::DriveOrder, std::vector<std::string>{"mount:a", "root"}}
+        luciole::OverrideEdit{P::DriveOrder, std::vector<std::string>{"mount:a", "root"}},
+        luciole::OverrideEdit{
+            P::SecondaryApps, luciole::SecondaryAppMap{{"video/mp4", "mpv.desktop"}, {"image/png", "gimp.desktop"}}
+        }
     };
     TEST_CHECK(config.saveOverrides(edits) == luciole::AtomicWriteState::Durable);
     TEST_CHECK(
@@ -1672,10 +1675,14 @@ namespace {
         && config.settings().browser.scrollLines == 5
         && !config.settings().browser.showFileTooltips
         && config.settings().browser.driveOrder == std::vector<std::string>({"mount:a", "root"})
+        && config.settings().browser.secondaryApps
+            == luciole::SecondaryAppMap({{"image/png", "gimp.desktop"}, {"video/mp4", "mpv.desktop"}})
     );
     for (const auto* line :
          {"theme_preset = 'unknown'", "highlight_opacity = -0.1", "highlight_opacity = 1.5", "hover_opacity = -0.1",
-          "hover_opacity = 1.2", "scroll_lines = 0", "scroll_lines = 13", "drive_order = ['dup', 'dup']"}) {
+          "hover_opacity = 1.2", "scroll_lines = 0", "scroll_lines = 13", "drive_order = ['dup', 'dup']",
+          "secondary_apps = { 'invalid' = 'app.desktop' }", "secondary_apps = { 'image/png' = '' }",
+          "secondary_apps = 'bad'"}) {
       fixture.write("config.toml", std::string("[browser]\n") + line + "\n");
       TEST_CHECK(!luciole::validateConfigFile(fixture.paths().base).empty());
     }

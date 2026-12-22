@@ -17,10 +17,13 @@ namespace {
   using Variant = std::unique_ptr<GVariant, VariantUnref>;
   luciole::ApplicationList query(
       luciole::FileLauncher& launcher, bool all, std::string search = {},
-      std::vector<std::string> types = {"text/plain"}
+      std::vector<std::string> types = {"text/plain"}, std::string secondaryAppId = {}
   ) {
     std::optional<luciole::ApplicationList> result;
-    launcher.applications(std::move(types), [&](auto value) { result = std::move(value); }, all, std::move(search));
+    launcher.applications(
+        std::move(types), [&](auto value) { result = std::move(value); }, all, std::move(search),
+        std::move(secondaryAppId)
+    );
     const auto deadline = g_get_monotonic_time() + 5000000;
     while (launcher.busy()) {
       (void)g_main_context_iteration(nullptr, false);
@@ -42,6 +45,15 @@ namespace {
         && suggested.choices.front().isDefault
     );
     TEST_CHECK(std::ranges::none_of(suggested.choices, [](const auto& app) { return app.id == "other.desktop"; }));
+    const auto withSecondary = query(launcher, false, {}, {"text/plain"}, "other.desktop");
+    TEST_CHECK(
+        withSecondary.choices.size() >= 2
+        && withSecondary.choices[0].isDefault
+        && withSecondary.choices[1].id == "other.desktop"
+        && withSecondary.choices[1].isSecondary
+    );
+    TEST_CHECK(!launcher.openWithId({luciole::Location::fromPath("/tmp/x")}, "nonexistent-fixture.desktop"));
+    TEST_CHECK(!launcher.openWithId({luciole::Location::fromPath("/tmp/x")}, "no-files.desktop"));
     TEST_CHECK(query(launcher, false, "NOCTALIA LAUNCH FIXTURE CAFÉ").choices.empty());
     const auto other = query(launcher, true, "NOCTALIA LAUNCH FIXTURE CAFE\u0301");
     TEST_CHECK(

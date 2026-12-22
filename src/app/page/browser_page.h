@@ -380,6 +380,7 @@ private:
 
   // Input: pointer() and keyboard() run these hooks and the controllers' hooks in a fixed order.
   bool openInNewTab(float x, float y);
+  void openSecondary(const luciole::DirectoryEntry& entry);
   void pointerOverlay(InputDispatcher& input, const PointerEvent& event, float x, float y);
   bool millerPointer(const PointerEvent& event, float x, float y);
   void dispatchPointer(InputDispatcher& input, const PointerEvent& event, float x, float y);
@@ -554,7 +555,7 @@ private:
   SettingsController m_settingsController{*this, m_preferences, m_thumbnails, [this] { m_thumbnails.clearCache(); }};
   AboutController m_aboutController{*this, m_launcher};
   ShortcutsController m_shortcutsController{*this};
-  ApplicationChooserController m_applicationChooser{*this, m_launcher, m_icons};
+  ApplicationChooserController m_applicationChooser{*this, m_launcher, m_icons, m_preferences};
   PreviewController m_previewController{*this, m_preview, m_thumbnails, m_icons, m_renderer, m_applicationChooser};
   DetailsHeaderController m_detailsHeader{*this, m_preferences, m_listAdapter, m_gridAdapter, m_menuController};
   LocationBarController m_locationBar{*this, m_connection, m_fileKeys, m_menuController};

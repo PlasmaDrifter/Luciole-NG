@@ -1297,11 +1297,22 @@ bool BrowserPage::openInNewTab(float x, float y) {
   const auto command = (m_connection.keyboardModifiers() & KeyMod::Shift) != 0
       ? (m_savedSettings.switchToNewTab ? WorkspaceCommand::NewBackgroundTab : WorkspaceCommand::NewTab)
       : WorkspaceCommand::OpenTab;
-  if (m_list && m_list->containsScenePoint(x, y)) {
-    if (auto index = m_list->itemAtScene(x, y); index && *index < browser().model().rows().size()) {
-      const auto* entry = browser().model().entry(browser().model().rows()[*index]);
+  const VirtualGridView* view = m_list;
+  const luciole::BrowserController* controller = &browser();
+  if (m_miller.enabled() && m_millerView) {
+    view = nullptr;
+    if (const auto column = m_millerView->columnAt(x, y)) {
+      controller = m_miller.columns()[*column]->browser.get();
+      view = m_millerView->view(*column);
+    }
+  }
+  if (view && view->containsScenePoint(x, y)) {
+    if (auto index = view->itemAtScene(x, y); index && *index < controller->model().rows().size()) {
+      const auto* entry = controller->model().entry(controller->model().rows()[*index]);
       if (entry && entry->isFolderLink()) {
         m_workspaceRequest(command, entry->navigationLocation());
+      } else if (entry && !choosing() && entry->type == luciole::FileType::Regular) {
+        openSecondary(*entry);
       }
       return true;
     }
@@ -1319,6 +1330,24 @@ bool BrowserPage::openInNewTab(float x, float y) {
     }
   }
   return false;
+}
+
+void BrowserPage::openSecondary(const luciole::DirectoryEntry& entry) {
+  const std::string mime{entry.contentType.value_or("")};
+  if (mime.empty()) {
+    return;
+  }
+  const auto found = m_savedSettings.secondaryApps.find(mime);
+  if (found == m_savedSettings.secondaryApps.end()) {
+    return;
+  }
+  if (!actionState(Action::OpenWith, requestFor({entry})).enabled) {
+    return;
+  }
+  recordUse(entry);
+  if (!m_launcher.openWithId({entry.location()}, found->second)) {
+    actionError(i18n::tr("launch.file.secondary-missing", "app", found->second));
+  }
 }
 
 void BrowserPage::pointerOverlay(InputDispatcher& input, const PointerEvent& event, float x, float y) {

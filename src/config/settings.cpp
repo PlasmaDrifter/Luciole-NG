@@ -127,6 +127,7 @@ namespace {
   template <> struct Rule<luciole::DetailsColumnOrder> {};
   template <> struct Rule<luciole::ToolbarOrder> {};
   template <> struct Rule<std::vector<std::string>> {};
+  template <> struct Rule<luciole::SecondaryAppMap> {};
   template <> struct Rule<luciole::KeybindConfig> {};
 
   bool accepts(const Rule<std::string>& /*rule*/, const std::string& value) {
@@ -154,6 +155,25 @@ namespace {
         if (list[j] == item) {
           return false;
         }
+      }
+    }
+    return true;
+  }
+  bool accepts(const Rule<luciole::SecondaryAppMap>& /*rule*/, const luciole::SecondaryAppMap& apps) {
+    if (apps.size() > 512) {
+      return false;
+    }
+    for (const auto& [mime, appId] : apps) {
+      if (mime.empty()
+          || mime.size() > 256
+          || !mime.contains('/')
+          || mime.contains('\0')
+          || mime.find_first_of("\r\n") != std::string::npos
+          || appId.empty()
+          || appId.size() > 256
+          || appId.contains('\0')
+          || appId.find_first_of("\r\n") != std::string::npos) {
+        return false;
       }
     }
     return true;
@@ -257,6 +277,22 @@ namespace {
     }
     return list;
   }
+  std::optional<luciole::SecondaryAppMap>
+  decode(const Rule<luciole::SecondaryAppMap>& /*rule*/, const toml::node& node) {
+    const auto* table = node.as_table();
+    if (table == nullptr) {
+      return std::nullopt;
+    }
+    luciole::SecondaryAppMap apps;
+    for (const auto& [key, value] : *table) {
+      const auto* appId = value.as_string();
+      if (appId == nullptr) {
+        return std::nullopt;
+      }
+      apps.emplace(std::string(key.str()), appId->get());
+    }
+    return apps;
+  }
   std::optional<luciole::KeybindConfig>
   decode(const Rule<luciole::KeybindConfig>& /*rule*/, const toml::node& node, const luciole::KeybindConfig& base) {
     const auto* table = node.as_table();
@@ -307,6 +343,9 @@ namespace {
   }
   std::string expected(const Rule<std::vector<std::string>>& /*rule*/) {
     return "expected an array of unique non-empty strings";
+  }
+  std::string expected(const Rule<luciole::SecondaryAppMap>& /*rule*/) {
+    return "expected a table mapping MIME types to desktop application IDs";
   }
   std::string expected(const Rule<luciole::KeybindConfig>& /*rule*/) {
     return "expected a table of command names with arrays of at most four shortcut strings";
@@ -362,6 +401,19 @@ namespace {
       items.push_back(entry);
     }
     table.insert(key, std::move(items));
+  }
+  void encode(
+      toml::table& table, std::string_view key, const Rule<luciole::SecondaryAppMap>& /*rule*/,
+      const luciole::SecondaryAppMap& apps
+  ) {
+    if (apps.empty()) {
+      return;
+    }
+    toml::table entries;
+    for (const auto& [mime, appId] : apps) {
+      entries.insert(mime, appId);
+    }
+    table.insert(key, std::move(entries));
   }
   void encode(
       toml::table& table, std::string_view key, const luciole::KeybindConfig& value,
@@ -674,6 +726,7 @@ namespace {
           {between<16, 16384>, "expected an integer from 16 to 16384"}
       ),
       describe(P::TerminalCommand, "terminal_command", [](S& s) -> auto& { return s.terminalCommand; }),
+      describe(P::SecondaryApps, "secondary_apps", [](S& s) -> auto& { return s.secondaryApps; }),
       describe(P::Keybinds, "keybinds", [](S& s) -> auto& { return s.keybinds; }),
   };
   constexpr std::size_t kPreferenceCount = std::tuple_size_v<decltype(kPreferences)>;
@@ -919,6 +972,9 @@ template std::vector<std::string>&
 luciole::preferenceValue(BrowserSettings&, PreferenceKey<std::vector<std::string>>);
 template const std::vector<std::string>&
 luciole::preferenceValue(const BrowserSettings&, PreferenceKey<std::vector<std::string>>);
+template luciole::SecondaryAppMap& luciole::preferenceValue(BrowserSettings&, PreferenceKey<SecondaryAppMap>);
+template const luciole::SecondaryAppMap&
+luciole::preferenceValue(const BrowserSettings&, PreferenceKey<SecondaryAppMap>);
 template luciole::KeybindConfig& luciole::preferenceValue(BrowserSettings&, PreferenceKey<KeybindConfig>);
 template const luciole::KeybindConfig& luciole::preferenceValue(const BrowserSettings&, PreferenceKey<KeybindConfig>);
 template bool& luciole::preferenceValue(BrowserSettings&, PreferenceKey<bool>);

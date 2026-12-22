@@ -14,7 +14,7 @@ namespace luciole {
     std::string id, name;
     FileIconSource icon;
     std::shared_ptr<GAppInfo> app;
-    bool suggested = false, isDefault = false;
+    bool suggested = false, isDefault = false, isSecondary = false;
   };
   struct ApplicationList {
     std::vector<ApplicationChoice> choices;
@@ -34,17 +34,19 @@ namespace luciole {
     void open(const std::vector<Location>& locations);
     void applications(
         std::string mime, std::function<void(ApplicationList)> callback, bool includeOther = false,
-        std::string search = {}
+        std::string search = {}, std::string secondaryAppId = {}
     );
     void applications(
         std::vector<std::string> types, std::function<void(ApplicationList)> callback, bool includeOther = false,
-        std::string search = {}
+        std::string search = {}, std::string secondaryAppId = {}
     );
     // Explicit system MIME association change; does not launch a file.
     void setDefault(std::string mime, ApplicationChoice application, std::function<void(std::string)> callback);
     void cancelApplications();
     void openWith(const Location& location, const ApplicationChoice& application);
     void openWith(const std::vector<Location>& locations, const ApplicationChoice& application);
+    // Returns false when the desktop application ID cannot be resolved or cannot accept files/URIs.
+    bool openWithId(const std::vector<Location>& locations, const std::string& appId);
     void setChangedCallback(std::function<void(const std::string&)> callback);
     bool busy() const;
 

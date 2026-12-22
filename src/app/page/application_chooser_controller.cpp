@@ -2,6 +2,8 @@
 
 #include "app/page/active_popup.h"
 #include "app/page/page_context.h"
+#include "config/settings.h"
+#include "config/view_preference_writer.h"
 #include "i18n/i18n.h"
 #include "platform/file_launcher.h"
 #include "render/scene/input_dispatcher.h"
@@ -26,13 +28,15 @@ struct ApplicationChooserController::Session {
   luciole::ActionRequest request;
   std::uint64_t generation = 0;
   std::string query;
-  bool other = false, useDefault = false, submitting = false, canSetDefault = false;
+  bool other = false, useDefault = false, useSecondary = false, submitting = false, canSetDefault = false;
+  std::string secondaryAppId;
 };
 
 ApplicationChooserController::ApplicationChooserController(
-    PageContext& page, luciole::FileLauncher& launcher, luciole::FileIconCache& icons
+    PageContext& page, luciole::FileLauncher& launcher, luciole::FileIconCache& icons,
+    luciole::ViewPreferenceWriter& preferences
 )
-    : m_page(page), m_launcher(launcher), m_icons(icons) {}
+    : m_page(page), m_launcher(launcher), m_icons(icons), m_preferences(preferences) {}
 
 bool ApplicationChooserController::current(const std::shared_ptr<Session>& session) const {
   return m_session == session
@@ -61,11 +65,18 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
   const bool singleFileType = session->types.size() == 1 && session->types.front() != "inode/directory";
   session->canSetDefault =
       singleFileType && !session->types.front().empty() && session->types.front() != "application/octet-stream";
+  if (session->canSetDefault) {
+    if (const auto found = m_page.settings().secondaryApps.find(session->types.front());
+        found != m_page.settings().secondaryApps.end()) {
+      session->secondaryAppId = found->second;
+    }
+  }
   Flex* choices = nullptr;
   ScrollView* choiceScroll = nullptr;
   Input* search = nullptr;
   Button* other = nullptr;
   Toggle* useDefault = nullptr;
+  Toggle* useSecondary = nullptr;
   Label* error = nullptr;
   auto scroll = ui::scrollView(
       {.out = &choiceScroll, .viewportPaddingH = 0, .viewportPaddingV = 0, .fillWidth = true, .flexGrow = 1}
@@ -128,6 +139,18 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
                .onChange = [session](bool value) { session->useDefault = value; }}
           )
       ),
+      ui::row(
+          {.align = FlexAlign::Center,
+           .gap = Style::spaceSm,
+           .visible = singleFileType,
+           .participatesInLayout = singleFileType},
+          ui::label({.text = i18n::tr("launch.chooser.set-secondary"), .maxLines = 2, .flexGrow = 1}),
+          ui::toggle(
+              {.out = &useSecondary,
+               .enabled = session->canSetDefault,
+               .onChange = [session](bool value) { session->useSecondary = value; }}
+          )
+      ),
       ui::label(
           {.out = &error,
            .color = colorSpecFromRole(ColorRole::Error),
@@ -152,6 +175,7 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
     m_search = nullptr;
     m_other = nullptr;
     m_default = nullptr;
+    m_secondary = nullptr;
     m_error = nullptr;
   });
   session->generation = m_page.activePopup().generation();
@@ -161,6 +185,7 @@ void ApplicationChooserController::show(const std::vector<luciole::DirectoryEntr
   m_search = search;
   m_other = other;
   m_default = useDefault;
+  m_secondary = useSecondary;
   m_error = error;
   m_page.popupDispatcher().setFocus(m_search->inputArea());
   load();
@@ -186,7 +211,7 @@ void ApplicationChooserController::load() {
           populate(session, std::move(apps));
         }
       },
-      m_session->other, m_session->query
+      m_session->other, m_session->query, m_session->secondaryAppId
   );
 }
 
@@ -210,12 +235,17 @@ void ApplicationChooserController::populate(const std::shared_ptr<Session>& sess
         m_container->addChild(ui::separator({}));
       }
     }
+    const std::string tooltip = app.isDefault && app.isSecondary
+        ? i18n::tr("launch.chooser.default-and-secondary-entry", "name", app.name)
+        : app.isDefault ? i18n::tr("launch.chooser.default-entry", "name", app.name)
+        : app.isSecondary ? i18n::tr("launch.chooser.secondary-entry", "name", app.name)
+                          : app.name;
     auto button = ui::button(
         {.text = app.name,
          .controlHeight = Style::controlHeight,
          .contentAlign = ButtonContentAlign::Start,
          .variant = ButtonVariant::Ghost,
-         .tooltip = app.isDefault ? i18n::tr("launch.chooser.default-entry", "name", app.name) : app.name,
+         .tooltip = tooltip,
          .gap = Style::spaceSm,
          .onClick = [this, session, app] { choose(session, app); },
          .configure = [](Button& button) { button.label()->setUseMarkup(false); }}
@@ -228,6 +258,9 @@ void ApplicationChooserController::populate(const std::shared_ptr<Session>& sess
     button->insertChildAt(0, std::move(icon));
     if (app.isDefault) {
       button->addChild(ui::glyph({.glyph = "check", .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}));
+    }
+    if (app.isSecondary) {
+      button->addChild(ui::glyph({.glyph = "mouse", .color = colorSpecFromRole(ColorRole::OnSurfaceVariant)}));
     }
     m_choices.push_back(button.get());
     m_container->addChild(std::move(button));
@@ -246,6 +279,12 @@ void ApplicationChooserController::showError(const std::string& message) {
   m_page.popupSurface()->requestLayout();
 }
 
+void ApplicationChooserController::saveSecondaryApp(const std::string& mime, const std::string& appId) {
+  auto apps = m_preferences.settings() ? m_preferences.settings()->browser.secondaryApps : m_page.settings().secondaryApps;
+  apps[mime] = appId;
+  m_preferences.submit({{luciole::BrowserPreference::SecondaryApps, std::move(apps)}});
+}
+
 void ApplicationChooserController::choose(
     const std::shared_ptr<Session>& session, const luciole::ApplicationChoice& app
 ) {
@@ -257,6 +296,9 @@ void ApplicationChooserController::choose(
     return;
   }
   if (!session->useDefault) {
+    if (session->useSecondary && session->canSetDefault) {
+      saveSecondaryApp(session->types.front(), app.id);
+    }
     m_launcher.openWith(session->locations, app);
     m_page.dismissPopup();
     return;
@@ -266,6 +308,9 @@ void ApplicationChooserController::choose(
   m_search->setEnabled(false);
   m_other->setEnabled(false);
   m_default->setEnabled(false);
+  if (m_secondary) {
+    m_secondary->setEnabled(false);
+  }
   showError({});
   const std::weak_ptr<int> lifetime = m_lifetime;
   m_launcher.setDefault(session->types.front(), app, [this, lifetime, session, app](const std::string& error) {
@@ -273,6 +318,9 @@ void ApplicationChooserController::choose(
       return;
     }
     if (error.empty() && m_page.actionState(luciole::BrowserAction::OpenWith, session->request).enabled) {
+      if (session->useSecondary && session->canSetDefault) {
+        saveSecondaryApp(session->types.front(), app.id);
+      }
       m_launcher.openWith(session->locations, app);
       m_page.dismissPopup();
       return;
@@ -281,6 +329,9 @@ void ApplicationChooserController::choose(
     m_search->setEnabled(true);
     m_other->setEnabled(true);
     m_default->setEnabled(session->canSetDefault);
+    if (m_secondary) {
+      m_secondary->setEnabled(session->canSetDefault);
+    }
     enableChoices(true);
     showError(error.empty() ? i18n::tr("launch.chooser.default-saved-changed") : error);
   });
