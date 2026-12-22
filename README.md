@@ -36,7 +36,6 @@ It keeps upstream's fast startup, GPU-accelerated scrolling, grid/list/Miller co
 - Built-in theme presets (Noctalia, Catppuccin, Nord, Dracula, Tokyo Night, Gruvbox, Rose Pine)
 - Highlight opacity slider
 - Hover opacity slider with unified preset hover brightness and text contrast
-- Frameless window mode by default (use_ssd = false)
 - Location-bar-aligned tabs
 - Windowed Settings dialog
 - Windowed Properties dialog
