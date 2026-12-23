@@ -2,18 +2,6 @@
   <img src="assets/icons/dev.noctalia.luciole.svg" alt="Luciole-NG Logo" width="192" />
 </p>
 
-<p align="center">
-  <a href="https://github.com/PlasmaDrifter/Luciole-NG/commits">
-    <img src="https://img.shields.io/github/last-commit/PlasmaDrifter/Luciole-NG?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=git&logoColor=070722&label=commit" alt="Last commit" />
-  </a>
-  <a href="https://github.com/PlasmaDrifter/Luciole-NG/stargazers">
-    <img src="https://img.shields.io/github/stars/PlasmaDrifter/Luciole-NG?style=for-the-badge&labelColor=FFF59B&color=FFF59B&logo=github&logoColor=070722" alt="GitHub stars" />
-  </a>
-  <a href="https://docs.noctalia.dev/luciole/">
-    <img src="https://img.shields.io/badge/upstream%20docs-FFF59B?style=for-the-badge&logo=gitbook&logoColor=070722&labelColor=FFF59B" alt="Upstream Documentation" />
-  </a>
-</p>
-
 # Luciole-NG
 
 A personalized fork of [Luciole](https://github.com/noctalia-dev/luciole), a native Wayland file manager built in C++23 with direct Wayland and OpenGL ES rendering (no Qt or GTK).
