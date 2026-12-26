@@ -1,4 +1,6 @@
+#include "core/input/key_modifiers.h"
 #include "render/animation/animation_manager.h"
+#include "render/scene/input_dispatcher.h"
 #include "render/text/cairo_text_renderer.h"
 #include "test_check.h"
 #include "ui/browser/file_view.h"
@@ -383,6 +385,148 @@ namespace {
     const auto scaled0 = view.itemRect(0);
     TEST_CHECK(scaled0.has_value() && scaled0->width >= reversed0->width);
   }
+
+  void testListDragSelection() {
+    struct HeadlessListAdapter final : VirtualGridAdapter {
+      luciole::FileViewAdapter& inner;
+      explicit HeadlessListAdapter(luciole::FileViewAdapter& adapter) : inner(adapter) {}
+      std::size_t itemCount() const override { return inner.itemCount(); }
+      [[nodiscard]] std::unique_ptr<Node> createTile() override { return inner.createTile(); }
+      void setTileVisible(Node& tile, bool visible) override { inner.setTileVisible(tile, visible); }
+      void releaseTile(Node& tile, Renderer& renderer) override { inner.releaseTile(tile, renderer); }
+      void destroyTile(Node& tile) override { inner.destroyTile(tile); }
+      void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override {
+        inner.bindTile(tile, index, selected, hovered);
+      }
+      bool onPointerPress(std::size_t index, float x, float y, float w, float h) override {
+        return inner.onPointerPress(index, x, y, w, h);
+      }
+      bool onPointerDrag(std::optional<std::size_t> index, float x, float y, float w, float h) override {
+        return inner.onPointerDrag(index, x, y, w, h);
+      }
+      PointerReleaseResult onPointerRelease(std::optional<std::size_t> index) override {
+        return inner.onPointerRelease(index);
+      }
+      void onPointerCancel() override { inner.onPointerCancel(); }
+      bool onBackgroundPointerPress() override { return inner.onBackgroundPointerPress(); }
+      bool onAreaSelection(const std::vector<std::size_t>& indices) override { return inner.onAreaSelection(indices); }
+      bool areaSelectionCurrent() const override { return inner.areaSelectionCurrent(); }
+      bool itemHitTest(std::size_t index, float x, float y, float w, float h) const override {
+        return inner.itemHitTest(index, x, y, w, h);
+      }
+      void onActivate(std::size_t index) override { inner.onActivate(index); }
+    };
+    TextRenderer renderer;
+    luciole::BrowserController browser({}, false);
+    luciole::FileIconCache icons;
+    luciole::ThumbnailService thumbnails;
+    std::uint32_t modifiers = 0;
+    luciole::FileViewAdapter fileAdapter(
+        browser, icons, thumbnails, luciole::ViewMode::List, [&] { return modifiers; }, [] { return true; }
+    );
+    luciole::DetailsColumns columns{};
+    columns.showType = true;
+    columns.showSize = true;
+    columns.showModified = false;
+    columns.nameWidth = 220.0F;
+    columns.typeWidth = 180.0F;
+    columns.sizeWidth = 120.0F;
+    fileAdapter.setDetailsColumns(columns);
+    fileAdapter.setActivationMode(luciole::ActivationMode::SingleClick);
+    std::vector<luciole::EntryId> activated;
+    std::vector<luciole::EntryId> dragged;
+    fileAdapter.setActivateCallback([&](luciole::EntryId id) { activated.push_back(id); });
+    fileAdapter.setDragCallback([&](const auto& ids) { dragged = ids; }, [] {});
+    HeadlessListAdapter adapter(fileAdapter);
+
+    std::vector<luciole::DirectoryEntry> entries;
+    for (luciole::EntryId id = 1; id <= 4; ++id) {
+      entries.push_back(
+          {.id = id,
+           .place = luciole::Location::fromPath("/fixture/f" + std::to_string(id)),
+           .name = "f" + std::to_string(id),
+           .type = luciole::FileType::Regular,
+           .size = 100,
+           .modifiedSeconds = 12345}
+      );
+    }
+    browser.model().applySnapshot(
+        {.generation = 1,
+         .location = luciole::Location::fromPath("/fixture"),
+         .status = luciole::DirectoryStatus::Ready,
+         .entries = entries,
+         .error = {},
+         .monitorError = {}}
+    );
+
+    VirtualGridView view;
+    view.setColumns(1);
+    view.setSquareCells(false);
+    view.setCellHeight(36.0F);
+    view.setRowGap(2.0F);
+    view.setColumnGap(0.0F);
+    view.setSize(600.0F, 240.0F);
+    view.setAdapter(&adapter);
+    view.layout(renderer);
+
+    InputDispatcher input;
+    input.setSceneRoot(&view);
+    const auto r0 = view.itemRect(0);
+    const auto r1 = view.itemRect(1);
+    const auto r2 = view.itemRect(2);
+    const auto r3 = view.itemRect(3);
+    TEST_CHECK(r0.has_value() && r1.has_value() && r2.has_value() && r3.has_value());
+    const float emptyNameX = 180.0F;
+    const float emptySizeX = 500.0F;
+
+    // 1. Clicking (no drag) in empty horizontal area of row 1 still activates it.
+    input.pointerEnter(emptyNameX, r1->y + r1->height * 0.5F, 1);
+    input.pointerButton(emptyNameX, r1->y + r1->height * 0.5F, BTN_LEFT, true, 2, 10, false);
+    input.pointerButton(emptyNameX, r1->y + r1->height * 0.5F, BTN_LEFT, false, 3, 20, false);
+    TEST_CHECK(dragged.empty());
+    TEST_CHECK(activated == std::vector<luciole::EntryId>{2});
+
+    // 2. Dragging in empty Name column area across rows 0..2 rubber-band selects rows 1..3 without a file drag.
+    activated.clear();
+    dragged.clear();
+    view.layout(renderer);
+    input.pointerMotion(emptyNameX, r0->y + r0->height * 0.5F, 4);
+    input.pointerButton(emptyNameX, r0->y + r0->height * 0.5F, BTN_LEFT, true, 5, 30, false);
+    input.pointerMotion(emptyNameX, r2->y + r2->height * 0.5F, 6);
+    input.pointerButton(emptyNameX, r2->y + r2->height * 0.5F, BTN_LEFT, false, 7, 40, false);
+    TEST_CHECK(dragged.empty());
+    TEST_CHECK(activated.empty());
+    TEST_CHECK(
+        browser.model().selection().selected.size() == 3
+        && browser.model().selection().selected.contains(1)
+        && browser.model().selection().selected.contains(2)
+        && browser.model().selection().selected.contains(3)
+    );
+
+    // 3. Ctrl-dragging in empty Size column whitespace preserves selection and adds row 4.
+    modifiers = KeyMod::Ctrl;
+    view.layout(renderer);
+    input.pointerMotion(emptySizeX, r3->y + r3->height * 0.5F, 8);
+    input.pointerButton(emptySizeX, r3->y + r3->height * 0.5F, BTN_LEFT, true, 9, 50, false);
+    input.pointerMotion(emptySizeX - 20.0F, r3->y + r3->height * 0.5F, 10);
+    input.pointerButton(emptySizeX - 20.0F, r3->y + r3->height * 0.5F, BTN_LEFT, false, 11, 60, false);
+    modifiers = 0;
+    TEST_CHECK(dragged.empty());
+    TEST_CHECK(
+        browser.model().selection().selected.size() == 4
+        && browser.model().selection().selected.contains(4)
+    );
+
+    // 4. Dragging directly on the item's icon/name starts a file drag instead of area selection.
+    browser.model().clearSelection();
+    view.layout(renderer);
+    input.pointerMotion(r0->x + 20.0F, r0->y + r0->height * 0.5F, 12);
+    input.pointerButton(r0->x + 20.0F, r0->y + r0->height * 0.5F, BTN_LEFT, true, 13, 70, false);
+    input.pointerMotion(r2->x + 20.0F, r2->y + r2->height * 0.5F, 14);
+    input.pointerButton(r2->x + 20.0F, r2->y + r2->height * 0.5F, BTN_LEFT, false, 15, 80, false);
+    TEST_CHECK(dragged == std::vector<luciole::EntryId>{1});
+    TEST_CHECK(activated.empty());
+  }
 } // namespace
 
 int main() {
@@ -390,5 +534,6 @@ int main() {
   testCatalogueRowMovesWhileRefreshing();
   testTextInsideHighlight();
   testCompactColumnMajorLayout();
+  testListDragSelection();
   std::println("file grid layout checks passed");
 }

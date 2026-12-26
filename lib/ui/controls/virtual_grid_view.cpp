@@ -806,6 +806,17 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
       }
       m_dragThresholdPassed = true;
     }
+    if (m_rowBackgroundPress) {
+      m_rowBackgroundPress = false;
+      m_rowPressIndex.reset();
+      if (m_adapter->onBackgroundPointerPress()) {
+        m_areaPointerCapture = true;
+        notifyDataChanged();
+      } else {
+        m_adapterPointerCapture = false;
+        return;
+      }
+    }
     if (m_areaPointerCapture) {
       if (m_flow == VirtualGridFlow::ColumnMajorHorizontal) {
         m_areaViewportX = localX - m_scroll->scrollOffset();
@@ -892,8 +903,10 @@ void VirtualGridView::onPoolTooltipLeave(std::size_t slot) {
 
 void VirtualGridView::onPointerPress(float localX, float localY) {
   m_externalDragScrollDelta = 0;
-  const bool contentOnly = m_flow == VirtualGridFlow::ColumnMajorHorizontal || m_layoutColumns != 1;
-  const auto idx = indexAt(localX, localY, contentOnly);
+  const bool singleColumnRows = m_flow != VirtualGridFlow::ColumnMajorHorizontal && m_layoutColumns == 1;
+  const auto contentIdx = indexAt(localX, localY, true);
+  const auto idx =
+      contentIdx.has_value() ? contentIdx : (singleColumnRows ? indexAt(localX, localY, false) : std::nullopt);
   if (!idx.has_value()) {
     cancelPointerGesture();
     if (m_adapter != nullptr && m_adapter->onBackgroundPointerPress()) {
@@ -905,6 +918,21 @@ void VirtualGridView::onPointerPress(float localX, float localY) {
       m_tooltipSuppressed = true;
       notifyDataChanged();
     }
+    return;
+  }
+  if (singleColumnRows && !contentIdx.has_value()) {
+    cancelPointerGesture();
+    if (m_adapter == nullptr) {
+      setSelectedIndex(idx, false);
+      return;
+    }
+    m_adapterPointerCapture = true;
+    m_rowBackgroundPress = true;
+    m_rowPressIndex = *idx;
+    m_pressLocalX = localX;
+    m_pressLocalY = localY;
+    m_dragThresholdPassed = false;
+    m_tooltipSuppressed = true;
     return;
   }
   setSelectedIndex(idx, false);
@@ -939,6 +967,32 @@ void VirtualGridView::onPointerRelease(float localX, float localY) {
   if (!m_adapterPointerCapture || m_adapter == nullptr) {
     return;
   }
+  if (std::exchange(m_rowBackgroundPress, false)) {
+    const auto pressedRow = std::exchange(m_rowPressIndex, std::nullopt);
+    m_adapterPointerCapture = false;
+    const auto releaseIdx = indexAt(localX, localY, false);
+    if (pressedRow.has_value() && releaseIdx == pressedRow) {
+      setSelectedIndex(pressedRow, false);
+      float cellLocalX = 0.0F;
+      float cellLocalY = 0.0F;
+      cellLocalAt(localX, localY, *pressedRow, cellLocalX, cellLocalY);
+      float bx = 0.0F, by = 0.0F, bw = m_cellWidth, bh = m_cellHeightResolved;
+      (void)itemBoundsLocal(*pressedRow, bx, by, bw, bh);
+      if (m_adapter->onPointerPress(*pressedRow, cellLocalX, cellLocalY, bw, bh)) {
+        const auto result = m_adapter->onPointerRelease(releaseIdx);
+        markLayoutDirty();
+        if (result.rebind) {
+          notifyDataChanged();
+        }
+        if (result.activateIndex.has_value()) {
+          m_adapter->onActivate(*result.activateIndex);
+        }
+      } else {
+        m_adapter->onActivate(*pressedRow);
+      }
+    }
+    return;
+  }
   if (m_areaPointerCapture && m_dragThresholdPassed) {
     updateAreaSelection(localX, localY);
     if (!m_adapterPointerCapture) {
@@ -962,12 +1016,14 @@ void VirtualGridView::onPointerRelease(float localX, float localY) {
 void VirtualGridView::cancelPointerGesture() {
   m_externalDragScrollDelta = 0;
   stopAreaScroll();
+  const bool rowBackground = std::exchange(m_rowBackgroundPress, false);
+  m_rowPressIndex.reset();
   const bool captured = std::exchange(m_adapterPointerCapture, false);
   m_areaPointerCapture = false;
   if (m_selectionBox != nullptr) {
     m_selectionBox->setVisible(false);
   }
-  if (captured && m_adapter != nullptr) {
+  if (captured && !rowBackground && m_adapter != nullptr) {
     m_adapter->onPointerCancel();
   }
 }

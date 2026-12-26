@@ -264,8 +264,12 @@ namespace {
       }
       if (!m_compact) {
         for (const auto* label : m_details) {
-          if (label->visible() && !label->text().empty() && x >= label->x() && x <= label->x() + label->width()) {
-            return true;
+          if (label->visible() && !label->text().empty()) {
+            const float textW = std::min(label->width(), label->textWidth());
+            const float textLeft = label->x() + label->textOriginX();
+            if (x >= textLeft - kTextPad && x <= textLeft + textW + kTextPad) {
+              return true;
+            }
           }
         }
       }

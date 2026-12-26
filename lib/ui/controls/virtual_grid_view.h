@@ -334,6 +334,8 @@ private:
   std::size_t m_pendingScrollIndex = 0;
   bool m_adapterPointerCapture = false;
   bool m_areaPointerCapture = false;
+  bool m_rowBackgroundPress = false;
+  std::optional<std::size_t> m_rowPressIndex;
   LayoutRect m_selectionRect{};
   float m_areaViewportX = 0.0F;
   float m_areaViewportY = 0.0F;
