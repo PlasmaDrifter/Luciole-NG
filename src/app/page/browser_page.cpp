@@ -105,7 +105,8 @@ BrowserPage::BrowserPage(
     const luciole::BrowserSettings& settings, luciole::WaylandTextClipboard& clipboard, luciole::WindowSurface& surface,
     InputDispatcher& dispatcher, AnimationManager& animations, luciole::PinService& pins, luciole::DriveMonitor& drives,
     luciole::FileIconCache& icons, luciole::ThumbnailService& thumbnails, luciole::ViewPreferenceWriter& preferences,
-    luciole::FolderViewService* folderViews, luciole::RecentFiles& recentFiles, OperationHub& hub, luciole::TabId id
+    luciole::FolderViewService* folderViews, luciole::RecentFiles& recentFiles, OperationHub& hub, luciole::TabId id,
+    luciole::FolderSizeCache* folderSizes
 )
     : m_connection(connection), m_renderer(renderer), m_textInput(textInput), m_animations(animations),
       m_surface(&surface), m_dispatcher(&dispatcher),
@@ -134,6 +135,7 @@ BrowserPage::BrowserPage(
       : 0UZ;
   browser().setViewDefaults(settings.viewMode, settings.gridIconSize, settings.listIconSize);
   m_browser.setFolderViews(m_folderViews);
+  m_browser.setSharedFolderSizeCache(folderSizes);
   m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
   m_browser.setFolderSizeEnabled(settings.calculateFolderSizes);
   m_preview.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));

@@ -878,6 +878,9 @@ void OperationHub::notifyLocationsChanged(
   if (locations.empty()) {
     return;
   }
+  if (m_locationsChanged) {
+    m_locationsChanged(locations, metadataOnly);
+  }
   const std::vector<std::pair<luciole::TabId, Owner*>> owners(m_owners.begin(), m_owners.end());
   for (const auto& [page, owner] : owners) {
     const auto current = m_owners.find(page);

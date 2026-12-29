@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <fcntl.h>
+#include <format>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -27,11 +28,21 @@ namespace {
     path += name;
   }
   // Counts one thread gathered since it last reported; merged into the shared snapshot under the report lock.
+  struct ChildTally {
+    std::uint64_t bytes = 0, files = 0, folders = 0, links = 0, other = 0;
+    std::uint64_t unavailable = 0, unsupported = 0, changed = 0;
+    bool overflow = false;
+  };
   struct Tally {
     std::uint64_t bytes = 0, files = 0, folders = 0, links = 0, other = 0;
     std::uint64_t unavailable = 0, unsupported = 0, changed = 0, sinceReport = 0;
     bool overflow = false;
     std::string error;
+    std::unordered_map<std::uint32_t, ChildTally> children;
+  };
+  struct ChildSlot {
+    luciole::ChildFolderTotal item;
+    ChildTally tally;
   };
   struct Worker : luciole::WalkThread {
     Tally tally;
@@ -81,6 +92,25 @@ namespace {
       m_result.changed += m_walk.takeChanges();
       m_result.phase =
           m_token.cancelled() ? luciole::FolderTotalsPhase::Cancelled : luciole::FolderTotalsPhase::Complete;
+      if (m_limits.childTotals && !m_token.cancelled() && !m_result.limited && !m_result.overflow) {
+        m_limits.childTotals->clear();
+        m_limits.childTotals->reserve(m_childSlots.size());
+        for (auto& slot : m_childSlots) {
+          slot.item.totals.phase = luciole::FolderTotalsPhase::Complete;
+          slot.item.totals.bytes = slot.tally.bytes;
+          slot.item.totals.files = slot.tally.files;
+          slot.item.totals.folders = slot.tally.folders;
+          slot.item.totals.links = slot.tally.links;
+          slot.item.totals.other = slot.tally.other;
+          slot.item.totals.unavailable = slot.tally.unavailable;
+          slot.item.totals.unsupported = slot.tally.unsupported;
+          slot.item.totals.changed = slot.tally.changed;
+          slot.item.totals.overflow = slot.tally.overflow;
+          if (!slot.item.totals.partial()) {
+            m_limits.childTotals->push_back(std::move(slot.item));
+          }
+        }
+      }
       m_progress(m_result);
       return m_result;
     }
@@ -91,14 +121,23 @@ namespace {
         const std::shared_ptr<const luciole::OpenFolder>& folder, std::string_view name, const struct stat& value
     ) override {
       auto& worker = static_cast<Worker&>(thread);
-      if (tracksPaths(listed.depth + 1)) {
+      if (tracksPaths(listed.depth + 1) || (captureChild(listed.depth + 1))) {
         worker.childPath = listed.path;
         appendChild(worker.childPath, name);
       }
-      visit(worker, folder, name, value, worker.childPath, listed.depth + 1);
+      visit(worker, folder, name, value, worker.childPath, listed.depth + 1, listed.node);
     }
-    void failed(luciole::WalkThread& thread, const luciole::FolderTask*, const luciole::FileError& error) override {
-      failed(static_cast<Worker&>(thread).tally, error);
+    void failed(luciole::WalkThread& thread, const luciole::FolderTask* task, const luciole::FileError& error) override {
+      auto& tally = static_cast<Worker&>(thread).tally;
+      failed(tally, error);
+      if (task && task->node > 0 && error.kind != luciole::FileErrorKind::Cancelled) {
+        auto& child = tally.children[task->node];
+        if (error.kind == luciole::FileErrorKind::Changed) {
+          ++child.changed;
+        } else {
+          ++child.unavailable;
+        }
+      }
     }
     void idle(luciole::WalkThread& thread) override { report(static_cast<Worker&>(thread).tally); }
 
@@ -119,7 +158,7 @@ namespace {
         auto fd = std::make_shared<const luciole::OpenFolder>(std::move(pinned), value, nullptr);
         m_scopeDevice = value.st_dev;
         // Helpers only read these per-root values while this root's stack drains below.
-        visit(worker, fd, ".", value, path, 0);
+        visit(worker, fd, ".", value, path, 0, 0);
         fd.reset();
         m_walk.drain(worker);
         struct stat current{};
@@ -168,6 +207,21 @@ namespace {
       if (!tally.error.empty()) {
         m_result.error = std::move(tally.error);
       }
+      for (const auto& [node, delta] : tally.children) {
+        if (node == 0 || node > m_childSlots.size()) {
+          continue;
+        }
+        auto& target = m_childSlots[node - 1].tally;
+        addBytes(target.bytes, delta.bytes, target.overflow);
+        target.files += delta.files;
+        target.folders += delta.folders;
+        target.links += delta.links;
+        target.other += delta.other;
+        target.unavailable += delta.unavailable;
+        target.unsupported += delta.unsupported;
+        target.changed += delta.changed;
+        target.overflow |= delta.overflow;
+      }
       tally = {};
       // Inside the lock so snapshots stay monotonic and callers never see two threads at once; a paused
       // transfer parks here and every other thread waits behind it.
@@ -201,6 +255,9 @@ namespace {
     }
     // Only the first root needs no path below it: every other selected root is longer, so it can only be nested.
     bool tracksPaths(std::size_t depth) const { return depth == 0 || m_selected.size() > 1; }
+    bool captureChild(std::size_t depth) const {
+      return depth == 1 && m_limits.captureChildren && m_limits.childTotals != nullptr && m_roots.size() == 1;
+    }
     // Returns false when `path` is a selected root another walk already counted.
     bool claimSelected(const std::string& path, const struct stat& value) {
       const luciole::DirectoryEntry* root = nullptr;
@@ -221,9 +278,10 @@ namespace {
     // `value` describes `name` inside `parent`; a folder is opened through that pair only when it is listed.
     void visit(
         Worker& worker, const std::shared_ptr<const luciole::OpenFolder>& parent, std::string_view name,
-        const struct stat& value, const std::string& path, std::size_t depth
+        const struct stat& value, const std::string& path, std::size_t depth, std::uint32_t childNode
     ) {
       auto& tally = worker.tally;
+      ChildTally* child = childNode > 0 ? &tally.children[childNode] : nullptr;
       if (m_walk.stopped()) {
         return;
       }
@@ -234,6 +292,9 @@ namespace {
       if (depth != 0 && S_ISDIR(value.st_mode) && value.st_dev != m_rootDev) {
         if (m_walk.reserveItem()) {
           ++tally.folders;
+          if (child) {
+            ++child->folders;
+          }
           counted(tally);
         }
         return;
@@ -243,6 +304,9 @@ namespace {
       }
       if (m_limits.sameDevice && S_ISDIR(value.st_mode) && value.st_dev != m_scopeDevice) {
         ++tally.unsupported; // Nested filesystem: its contents are never traversed or counted.
+        if (child) {
+          ++child->unsupported;
+        }
         return;
       }
       if (!m_walk.reserveItem()) {
@@ -254,28 +318,71 @@ namespace {
         }
         if (!m_walk.firstVisit(value)) {
           ++tally.unavailable; // Directory alias/cycle: no duplicate subtree totals.
+          if (child) {
+            ++child->unavailable;
+          }
         } else {
           tally.folders += depth != 0; // Contents exclude the selected root folders.
+          if (child) {
+            ++child->folders;
+          }
+          std::uint32_t nextNode = childNode;
+          if (captureChild(depth)) {
+            const std::scoped_lock lock(m_reportMutex);
+            if (m_childSlots.size() < m_limits.maxChildren) {
+              const auto seconds = static_cast<std::uint64_t>(value.st_mtim.tv_sec);
+              const auto nanos = static_cast<std::uint32_t>(value.st_mtim.tv_nsec);
+              m_childSlots.push_back(
+                  {.item =
+                       {.path = path,
+                        .totals = {},
+                        .etag = std::format("{}:{}:{}", seconds, nanos / 1000, nanos)},
+                   .tally = {}}
+              );
+              nextNode = static_cast<std::uint32_t>(m_childSlots.size());
+            }
+          }
           m_walk.schedule(
               worker,
-              {.parent = parent, .name = std::string(name), .baseline = value, .depth = depth, .path = path, .node = 0}
+              {.parent = parent,
+               .name = std::string(name),
+               .baseline = value,
+               .depth = depth,
+               .path = path,
+               .node = nextNode}
           );
         }
       } else {
         if (S_ISLNK(value.st_mode)) {
           ++tally.links;
+          if (child) {
+            ++child->links;
+          }
         } else if (S_ISREG(value.st_mode)) {
           ++tally.files;
+          if (child) {
+            ++child->files;
+          }
         } else {
           ++tally.other;
+          if (child) {
+            ++child->other;
+          }
         }
         // Special files have no meaningful content length and are never opened; link target lengths count only
         // when the caller asks, since a transfer recreates a link without writing them.
         if (S_ISREG(value.st_mode) || (S_ISLNK(value.st_mode) && m_limits.linkBytes)) {
           if (value.st_size < 0) {
             ++tally.unavailable;
+            if (child) {
+              ++child->unavailable;
+            }
           } else {
-            addBytes(tally.bytes, static_cast<std::uint64_t>(value.st_size), tally.overflow);
+            const auto delta = static_cast<std::uint64_t>(value.st_size);
+            addBytes(tally.bytes, delta, tally.overflow);
+            if (child) {
+              addBytes(child->bytes, delta, child->overflow);
+            }
           }
         }
       }
@@ -291,6 +398,7 @@ namespace {
 
     std::mutex m_reportMutex;
     luciole::FolderTotalsSnapshot m_result;
+    std::vector<ChildSlot> m_childSlots;
 
     std::mutex m_rootsMutex;
     std::unordered_map<std::string, const luciole::DirectoryEntry*> m_selected;

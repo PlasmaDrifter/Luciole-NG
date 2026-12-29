@@ -7,6 +7,7 @@
 #include "app/page/browser_page.h"
 #include "app/palette_watcher.h"
 #include "app/window_move_gesture.h"
+#include "browser/folder_size_cache.h"
 #include "browser/tab_workspace.h"
 #include "config/state_store.h"
 #include "core/timer_manager.h"
@@ -206,6 +207,7 @@ private:
   luciole::PinService m_pins;
   // Declared before m_pages, which read it.
   luciole::FolderViewService m_folderViews;
+  luciole::FolderSizeCache m_folderSizes;
   luciole::RecentFiles m_recentFiles;
   std::vector<luciole::SavedWindow> m_savedWindows;
   std::optional<std::vector<luciole::SavedWindow>> m_pendingWindows;

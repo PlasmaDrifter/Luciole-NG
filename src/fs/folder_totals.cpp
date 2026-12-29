@@ -23,6 +23,9 @@ struct luciole::FolderTotalsService::State : std::enable_shared_from_this<State>
   std::function<void()> changed;
   NetworkFilesystemCheck check;
   bool sameDeviceOnly = false;
+  bool captureChildren = false;
+  std::vector<ChildFolderTotal> childTotals;
+  StorageKind storageKind = StorageKind::Unknown;
   std::size_t itemLimit = std::numeric_limits<std::size_t>::max();
   GSource* timer = nullptr;
   std::uint64_t serial = 0;
@@ -89,38 +92,60 @@ bool luciole::FolderTotalsService::start(std::span<const DirectoryEntry> entries
   std::vector<DirectoryEntry> roots(entries.begin(), entries.begin() + std::min<std::size_t>(4096, entries.size()));
   state->snapshot.phase = FolderTotalsPhase::Running;
   state->snapshot.limited = roots.size() != entries.size();
+  state->childTotals.clear();
+  state->storageKind = StorageKind::Unknown;
   state->cancel = CancelToken{};
   state->progress = std::make_shared<Progress>();
   state->progress->value = state->snapshot;
   state->running = true;
   state->startTimer();
-  runJob<FolderTotalsSnapshot>(
+  struct WalkOutput {
+    FolderTotalsSnapshot snapshot;
+    std::vector<ChildFolderTotal> children;
+    StorageKind kind = StorageKind::Unknown;
+  };
+  runJob<WalkOutput>(
       state->cancel,
       [roots = std::move(roots), token = state->cancel, progress = state->progress, limited = state->snapshot.limited,
-       check = state->check, sameDevice = state->sameDeviceOnly, items = state->itemLimit] mutable {
+       check = state->check, sameDevice = state->sameDeviceOnly, captureChildren = state->captureChildren,
+       items = state->itemLimit] mutable {
+        WalkOutput output;
         if (check && std::ranges::any_of(roots, [&check](const auto& root) {
               const auto native = root.location().nativePath();
               return native && check(*native);
             })) {
-          FolderTotalsSnapshot snapshot;
-          snapshot.phase = FolderTotalsPhase::Unsupported;
-          snapshot.unsupported = roots.size();
-          snapshot.limited = limited;
+          output.snapshot.phase = FolderTotalsPhase::Unsupported;
+          output.snapshot.unsupported = roots.size();
+          output.snapshot.limited = limited;
           {
             const std::scoped_lock lock(progress->mutex);
-            progress->value = snapshot;
+            progress->value = output.snapshot;
           }
-          return snapshot;
+          return output;
         }
-        return walkFolderTotals(
+        bool parallel = true;
+        if (const auto native = roots.front().location().nativePath()) {
+          output.kind = luciole::storageKind(*native);
+          if (output.kind == StorageKind::Spinning) {
+            parallel = false;
+          }
+        }
+        output.snapshot = walkFolderTotals(
             std::move(roots), token,
             [progress, limited](const FolderTotalsSnapshot& value) {
               const std::scoped_lock lock(progress->mutex);
               progress->value = value;
               progress->value.limited |= limited;
             },
-            FolderTotalsLimits{.items = items, .sameDevice = sameDevice}
+            FolderTotalsLimits{
+                .items = items,
+                .sameDevice = sameDevice,
+                .parallel = parallel,
+                .captureChildren = captureChildren,
+                .childTotals = captureChildren ? &output.children : nullptr
+            }
         );
+        return output;
       },
       [state, serial = state->serial](auto reply) {
         if (!state->alive || state->serial != serial) {
@@ -129,7 +154,11 @@ bool luciole::FolderTotalsService::start(std::span<const DirectoryEntry> entries
         state->running = false;
         state->stopTimer();
         state->poll(false);
-        if (!reply) {
+        if (reply) {
+          state->storageKind = reply->kind;
+          state->childTotals = std::move(reply->children);
+        } else {
+          state->childTotals.clear();
           state->snapshot.phase =
               state->cancel.cancelled() ? FolderTotalsPhase::Cancelled : FolderTotalsPhase::Complete;
           if (reply.error().kind != FileErrorKind::Cancelled) {
@@ -138,6 +167,7 @@ bool luciole::FolderTotalsService::start(std::span<const DirectoryEntry> entries
           }
         }
         if (state->cancel.cancelled()) {
+          state->childTotals.clear();
           state->snapshot.phase = FolderTotalsPhase::Cancelled;
         }
         state->notify();
@@ -157,9 +187,15 @@ void luciole::FolderTotalsService::clear() {
   m_state->running = false;
   m_state->stopTimer();
   m_state->snapshot = {};
+  m_state->childTotals.clear();
+  m_state->storageKind = StorageKind::Unknown;
 }
 bool luciole::FolderTotalsService::busy() const { return m_state->running; }
 const luciole::FolderTotalsSnapshot& luciole::FolderTotalsService::snapshot() const { return m_state->snapshot; }
+const std::vector<luciole::ChildFolderTotal>& luciole::FolderTotalsService::childTotals() const {
+  return m_state->childTotals;
+}
+luciole::StorageKind luciole::FolderTotalsService::detectedStorageKind() const { return m_state->storageKind; }
 void luciole::FolderTotalsService::setChangedCallback(std::function<void()> changed) {
   m_state->changed = std::move(changed);
 }
@@ -167,4 +203,5 @@ void luciole::FolderTotalsService::setNetworkFilesystemCheck(NetworkFilesystemCh
   m_state->check = std::move(check);
 }
 void luciole::FolderTotalsService::setSameDeviceOnly(bool enabled) { m_state->sameDeviceOnly = enabled; }
+void luciole::FolderTotalsService::setCaptureChildren(bool enabled) { m_state->captureChildren = enabled; }
 void luciole::FolderTotalsService::setItemLimit(std::size_t items) { m_state->itemLimit = items; }

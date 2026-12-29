@@ -17,8 +17,12 @@ namespace luciole {
     std::optional<std::chrono::steady_clock::time_point> deadline = std::nullopt;
     // Adds link target lengths to `bytes`, as du does.
     bool linkBytes = true;
-    // Lists a large local tree on several threads; a network mount keeps one so the server sees no burst.
+    // Lists a large local tree on several threads; a network mount or spinning HDD keeps one.
     bool parallel = true;
+    // Records depth-1 child directory totals during a single-root walk so opening the parent is instant.
+    bool captureChildren = false;
+    std::size_t maxChildren = 512;
+    std::vector<ChildFolderTotal>* childTotals = nullptr;
   };
   // Worker entry point. Progress is a bounded value, never a retained per-item result list.
   FolderTotalsSnapshot walkFolderTotals(

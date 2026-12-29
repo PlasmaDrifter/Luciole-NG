@@ -1,8 +1,12 @@
 #pragma once
 
 #include "fs/directory_session.h"
+#include "fs/storage_kind.h"
 
+#include <cstdint>
 #include <span>
+#include <string>
+#include <vector>
 
 namespace luciole {
   enum class FolderTotalsPhase : std::uint8_t { Idle, Running, Complete, Cancelled, Unsupported };
@@ -16,6 +20,12 @@ namespace luciole {
     bool partial() const {
       return unavailable || unsupported || changed || limited || overflow || phase == FolderTotalsPhase::Cancelled;
     }
+  };
+  // Total computed for a depth-1 child directory while walking a single parent folder.
+  struct ChildFolderTotal {
+    std::string path;
+    FolderTotalsSnapshot totals;
+    std::optional<std::string> etag;
   };
   // Read-only native traversal started by the preview pane, the Properties dialog and the list view's bound rows.
   // One walk per instance, bounded progress delivery, no link following or content reads. A large tree is listed
@@ -34,9 +44,12 @@ namespace luciole {
     void clear();
     bool busy() const;
     const FolderTotalsSnapshot& snapshot() const;
+    const std::vector<ChildFolderTotal>& childTotals() const;
+    StorageKind detectedStorageKind() const;
     void setChangedCallback(std::function<void()> changed);
     void setNetworkFilesystemCheck(NetworkFilesystemCheck check);
     void setSameDeviceOnly(bool enabled);
+    void setCaptureChildren(bool enabled);
     // Items counted before the total is marked limited; applies from the next start.
     void setItemLimit(std::size_t items);
 

@@ -202,6 +202,10 @@ public:
   void notifyLocationsChanged(
       std::span<const luciole::Location> locations, bool metadataOnly = false, bool includeMonitored = false
   );
+  // Optional observer called for every mutation broadcast (used to mark cached folder sizes dirty).
+  void setLocationsChangedCallback(std::function<void(std::span<const luciole::Location>, bool metadataOnly)> callback) {
+    m_locationsChanged = std::move(callback);
+  }
 
 private:
   std::shared_ptr<OperationJob> add(luciole::TabId page, OperationJob::Service service, JobScope scope);
@@ -228,6 +232,7 @@ private:
   std::uint64_t m_historyGeneration = 0;
   bool m_historyRedo = false;
   std::deque<luciole::JobActivity> m_finishedActivities;
+  std::function<void(std::span<const luciole::Location>, bool metadataOnly)> m_locationsChanged;
   std::size_t m_historyProbes = 0;
   std::size_t m_historyRetirements = 0;
   GSource* m_shutdownTimer = nullptr;

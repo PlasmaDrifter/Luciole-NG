@@ -89,7 +89,8 @@ WorkspaceApplication::WorkspaceApplication(
       m_defaults(std::move(settings)),
       m_palette(m_defaults.colorScheme, m_defaults.themePreset, m_defaults.highlightOpacity, m_defaults.hoverOpacity),
       m_preferences(luciole::ConfigPaths::fromEnvironment()), m_pins(luciole::StateStore::pathFromEnvironment()),
-      m_folderViews(luciole::FolderViewStore::pathFromEnvironment(), m_defaults.rememberFolderViews) {
+      m_folderViews(luciole::FolderViewStore::pathFromEnvironment(), m_defaults.rememberFolderViews),
+      m_folderSizes(luciole::FolderSizeCache::pathFromEnvironment()) {
   m_preferences.setChangedCallback([this](const std::string& error) {
     if (m_preferences.settings()) {
       m_defaults = m_preferences.settings()->browser;
@@ -184,6 +185,18 @@ WorkspaceApplication::WorkspaceApplication(
       page->folderViewsChanged();
     }
   });
+  m_folderSizes.setChangedCallback([this] {
+    for (auto& [id, page] : m_pages) {
+      (void)id;
+      page->folderSizesChanged();
+    }
+  });
+  m_hub.setLocationsChangedCallback([this](std::span<const luciole::Location> locations, bool metadataOnly) {
+    if (!metadataOnly) {
+      m_folderSizes.invalidateAncestors(locations);
+    }
+  });
+  m_folderSizes.loadAsync();
   m_pins.setChangedCallback([this] {
     if (m_pendingWindows && m_pins.editable()) {
       auto windows = std::exchange(m_pendingWindows, std::nullopt);
@@ -250,6 +263,9 @@ WorkspaceApplication::~WorkspaceApplication() {
   m_drives.setUsageChangedCallback({});
   m_icons.setChangedCallback({});
   m_thumbnails.setChangedCallback({});
+  m_folderSizes.setChangedCallback({});
+  m_hub.setLocationsChangedCallback({});
+  m_folderSizes.flush();
   for (auto& [id, host] : m_hosts) {
     (void)id;
     releaseChrome(*host);
@@ -1110,7 +1126,8 @@ luciole::TabId WorkspaceApplication::createPage(
   }
   auto page = std::make_unique<BrowserPage>(
       m_connection, m_renderer, m_input, settings, m_clipboard, host.surface, host.dispatcher, m_animations, m_pins,
-      m_drives, m_icons, m_thumbnails, m_preferences, host.chooser ? nullptr : &m_folderViews, m_recentFiles, m_hub, id
+      m_drives, m_icons, m_thumbnails, m_preferences, host.chooser ? nullptr : &m_folderViews, m_recentFiles, m_hub, id,
+      &m_folderSizes
   );
   page->setHasOther([this, id] {
     const auto owner = m_model.owner(id);

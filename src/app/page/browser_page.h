@@ -93,7 +93,8 @@ public:
       luciole::WindowSurface& surface, InputDispatcher& dispatcher, AnimationManager& animations,
       luciole::PinService& pins, luciole::DriveMonitor& drives, luciole::FileIconCache& icons,
       luciole::ThumbnailService& thumbnails, luciole::ViewPreferenceWriter& preferences,
-      luciole::FolderViewService* folderViews, luciole::RecentFiles& recentFiles, OperationHub& hub, luciole::TabId id
+      luciole::FolderViewService* folderViews, luciole::RecentFiles& recentFiles, OperationHub& hub,
+      luciole::TabId id, luciole::FolderSizeCache* folderSizes = nullptr
   );
 
   luciole::BrowserController& browser() override;
@@ -155,6 +156,12 @@ public:
   void preferencesChanged(const std::string& error);
   // Per-folder views were loaded, switched on or off, or changed in any page: apply the current folder's again.
   void folderViewsChanged() { m_folderView.apply(); }
+  void folderSizesChanged() {
+    m_browser.sharedFolderSizesChanged();
+    for (const auto& column : m_miller.columns()) {
+      column->browser->sharedFolderSizesChanged();
+    }
+  }
   void placesChanged();
   void driveUsageChanged();
   void clipboardChanged();

@@ -16,6 +16,7 @@
 namespace luciole {
   class DirectoryTree;
   class DriveMonitor;
+  class FolderSizeCache;
   class FolderViewService;
   struct TreeRowInfo;
   struct BrowseViewport {
@@ -77,6 +78,11 @@ namespace luciole {
     // The service must outlive this controller.
     void setFolderViews(const FolderViewService* views) { m_folderViews = views; }
     const FolderViewService* folderViews() const { return m_folderViews; }
+    // Shared URI-keyed cache of folder sizes across tabs/windows and restarts. Must outlive this controller.
+    void setSharedFolderSizeCache(FolderSizeCache* cache) { m_sharedFolderSizes = cache; }
+    FolderSizeCache* sharedFolderSizeCache() const { return m_sharedFolderSizes; }
+    // Called when the shared folder size cache finished loading or received updates from another tab/window.
+    void sharedFolderSizesChanged();
     // The current folder's own settings: nullopt while per-folder views are off.
     std::optional<FolderView> folderView() const;
     // Applies the current folder's sort and, outside column view, its view mode to the visit after the service or
@@ -208,13 +214,16 @@ namespace luciole {
       EntryId id = 0;
       bool running = false;
     };
-    struct FolderSizeCache {
+    struct LocalFolderSizeEntry {
       FolderTotalsSnapshot totals;
       std::optional<std::string> etag;
     };
     bool folderSizeEligible(const DirectoryEntry& entry) const;
+    bool folderSizeNeedsWalk(EntryId id, const DirectoryEntry& entry) const;
+    bool deviceWalkBusy(const DirectoryEntry& entry) const;
     void pumpFolderSizes();
     void folderSizeSlotChanged(std::size_t index);
+    void markVisibleFolderSizesDirty();
     // Drops the totals of folders that changed or left. True when a listed folder lost the total it was sorted by.
     bool syncFolderSizes();
     void cancelFolderSizes();
@@ -256,7 +265,7 @@ namespace luciole {
     std::vector<PendingMetadata> m_pendingMetadata;
     std::array<FolderSizeSlot, 2> m_folderSizeSlots;
     std::vector<EntryId> m_folderSizeQueue;
-    std::unordered_map<EntryId, FolderSizeCache> m_folderSizeCache;
+    std::unordered_map<EntryId, LocalFolderSizeEntry> m_folderSizeCache;
     std::size_t m_folderSizeLimit = folderSizeItemLimit(kDefaultFolderSizeLimit);
     bool m_folderSizeEnabled = false;
     FolderTotalsService::NetworkFilesystemCheck m_networkCheck;
@@ -316,6 +325,7 @@ namespace luciole {
         .field = SortField::Accessed, .descending = true, .directoriesFirst = false, .hiddenLast = false
     };
     const FolderViewService* m_folderViews = nullptr;
+    FolderSizeCache* m_sharedFolderSizes = nullptr;
     BrowseViewport m_viewport;
     std::optional<BrowseViewport> m_restoredViewport;
     std::function<BrowseViewport()> m_captureViewport;
