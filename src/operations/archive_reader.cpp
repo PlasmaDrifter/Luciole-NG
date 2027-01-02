@@ -21,9 +21,14 @@ namespace {
   using namespace luciole::archive_work;
   namespace fs = std::filesystem;
   struct Reader {
+    struct PartContext {
+      Reader* reader = nullptr;
+      std::size_t index = 0;
+    };
     Work& work;
     const Passwords* keys;
     Input input;
+    std::vector<PartContext> partContexts;
     std::int64_t headerOffset = 0;
     std::optional<XzInput> xz;
     std::string filename, original;
@@ -55,6 +60,12 @@ namespace {
         xz.emplace(input, work);
       }
       const auto rar = raw || single || xz ? RarInput::None : validateRarInput(input);
+      if (input.splitRar() && rar == RarInput::None) {
+        throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.rar.header-invalid"));
+      }
+      if (input.splitRar() && (rar == RarInput::Rar4Encrypted || rar == RarInput::Rar5Encrypted)) {
+        throwFileError(FileErrorKind::Unsupported, i18n::tr("archive.rar.multipart-encrypted-unsupported"));
+      }
       if (raw || single) {
         requireArchive(archive_read_support_format_raw(value.get()), value.get(), work);
       } else if (rar != RarInput::None) {
@@ -110,7 +121,7 @@ namespace {
           ),
           value.get(), work
       );
-      if (!xz) {
+      if (!xz && !input.splitRar()) {
         requireArchive(
             archive_read_set_seek_callback(
                 value.get(),
@@ -129,26 +140,114 @@ namespace {
             value.get(), work
         );
       }
-      requireArchive(
-          archive_read_open2(
-              value.get(), this, nullptr,
-              [](struct archive* a, void* data, const void** block) -> la_ssize_t {
-                auto& reader = *static_cast<Reader*>(data);
-                try {
-                  reader.work.check();
-                  const auto count = reader.xz ? reader.xz->read(reader.buffer) : reader.input.read(reader.buffer);
-                  *block = reader.buffer.data();
-                  return count;
-                } catch (...) {
-                  reader.work.failure = std::current_exception();
-                  archive_set_error(a, EIO, "Archive read failed"); // check-i18n:ignore-line
-                  return -1;
+      if (input.splitRar()) {
+        partContexts.reserve(input.partCount());
+        requireArchive(
+            archive_read_set_open_callback(
+                value.get(),
+                [](struct archive* a, void* data) -> int {
+                  auto& part = *static_cast<PartContext*>(data);
+                  try {
+                    part.reader->work.check();
+                    (void)part.reader->input.seekPart(part.index, 0, SEEK_SET);
+                    return ARCHIVE_OK;
+                  } catch (...) {
+                    part.reader->work.failure = std::current_exception();
+                    archive_set_error(a, EIO, "Archive open failed"); // check-i18n:ignore-line
+                    return ARCHIVE_FATAL;
+                  }
                 }
-              },
-              nullptr, nullptr
-          ),
-          value.get(), work, true
-      );
+            ),
+            value.get(), work
+        );
+        requireArchive(
+            archive_read_set_read_callback(
+                value.get(),
+                [](struct archive* a, void* data, const void** block) -> la_ssize_t {
+                  auto& part = *static_cast<PartContext*>(data);
+                  try {
+                    part.reader->work.check();
+                    const auto count = part.reader->input.readPart(part.index, part.reader->buffer);
+                    *block = part.reader->buffer.data();
+                    return count;
+                  } catch (...) {
+                    part.reader->work.failure = std::current_exception();
+                    archive_set_error(a, EIO, "Archive read failed"); // check-i18n:ignore-line
+                    return -1;
+                  }
+                }
+            ),
+            value.get(), work
+        );
+        requireArchive(
+            archive_read_set_seek_callback(
+                value.get(),
+                [](struct archive* a, void* data, la_int64_t offset, int whence) -> la_int64_t {
+                  auto& part = *static_cast<PartContext*>(data);
+                  try {
+                    part.reader->work.check();
+                    return part.reader->input.seekPart(part.index, offset, whence);
+                  } catch (...) {
+                    part.reader->work.failure = std::current_exception();
+                    archive_set_error(a, EIO, "Archive seek failed"); // check-i18n:ignore-line
+                    return ARCHIVE_FATAL;
+                  }
+                }
+            ),
+            value.get(), work
+        );
+        requireArchive(
+            archive_read_set_switch_callback(
+                value.get(),
+                [](struct archive* a, void*, void* nextData) -> int {
+                  if (!nextData) {
+                    return ARCHIVE_EOF;
+                  }
+                  auto& next = *static_cast<PartContext*>(nextData);
+                  try {
+                    next.reader->work.check();
+                    (void)next.reader->input.seekPart(next.index, 0, SEEK_SET);
+                    return ARCHIVE_OK;
+                  } catch (...) {
+                    next.reader->work.failure = std::current_exception();
+                    archive_set_error(a, EIO, "Archive volume switch failed"); // check-i18n:ignore-line
+                    return ARCHIVE_FATAL;
+                  }
+                }
+            ),
+            value.get(), work
+        );
+        requireArchive(
+            archive_read_set_close_callback(value.get(), [](struct archive*, void*) -> int { return ARCHIVE_OK; }),
+            value.get(), work
+        );
+        for (std::size_t i = 0; i < input.partCount(); ++i) {
+          partContexts.push_back(PartContext{.reader = this, .index = i});
+          requireArchive(archive_read_append_callback_data(value.get(), &partContexts.back()), value.get(), work);
+        }
+        requireArchive(archive_read_open1(value.get()), value.get(), work, true);
+      } else {
+        requireArchive(
+            archive_read_open2(
+                value.get(), this, nullptr,
+                [](struct archive* a, void* data, const void** block) -> la_ssize_t {
+                  auto& reader = *static_cast<Reader*>(data);
+                  try {
+                    reader.work.check();
+                    const auto count = reader.xz ? reader.xz->read(reader.buffer) : reader.input.read(reader.buffer);
+                    *block = reader.buffer.data();
+                    return count;
+                  } catch (...) {
+                    reader.work.failure = std::current_exception();
+                    archive_set_error(a, EIO, "Archive read failed"); // check-i18n:ignore-line
+                    return -1;
+                  }
+                },
+                nullptr, nullptr
+            ),
+            value.get(), work, true
+        );
+      }
       if (rar == RarInput::Rar4Encrypted || rar == RarInput::Rar5Encrypted) {
         // Libarchive cannot read encrypted RAR headers; the listing needs the password.
         sevenzipType = rar == RarInput::Rar4Encrypted ? "rar" : "rar5";
@@ -188,6 +287,9 @@ namespace {
           return next(entry);
         }
         if (format == ARCHIVE_FORMAT_RAR || format == ARCHIVE_FORMAT_RAR_V5) {
+          if (input.splitRar()) {
+            throwFileError(FileErrorKind::Unsupported, i18n::tr("archive.rar.multipart-encrypted-unsupported"));
+          }
           const Passwords empty;
           sevenzipType = format == ARCHIVE_FORMAT_RAR ? "rar" : "rar5";
           sevenzip = sevenZipCatalog(input, work, keys ? *keys : empty, sevenzipType);
@@ -195,15 +297,17 @@ namespace {
         }
       }
       if (status == ARCHIVE_EOF) {
-        if (format == ARCHIVE_FORMAT_RAR_V5) {
-          validateRar5End(input, before, work);
-        }
-        // Legacy RAR permits exact EOF without an end marker. Libarchive also
-        // treats a partial next header as EOF; do not accept those leftover bytes.
-        if (format == ARCHIVE_FORMAT_RAR
-            && archive_filter_bytes(value.get(), -1) == before
-            && input.seek(0, SEEK_END) != before) {
-          throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.reader.rar-trailer-truncated"));
+        if (!input.splitRar()) {
+          if (format == ARCHIVE_FORMAT_RAR_V5) {
+            validateRar5End(input, before, work);
+          }
+          // Legacy RAR permits exact EOF without an end marker. Libarchive also
+          // treats a partial next header as EOF; do not accept those leftover bytes.
+          if (format == ARCHIVE_FORMAT_RAR
+              && archive_filter_bytes(value.get(), -1) == before
+              && input.seek(0, SEEK_END) != before) {
+            throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.reader.rar-trailer-truncated"));
+          }
         }
         return false;
       }
@@ -216,13 +320,28 @@ namespace {
         archive_entry_set_pathname(entry, single->c_str());
       }
       headerOffset = before;
-      if (format == ARCHIVE_FORMAT_RAR && archive_entry_filetype(entry) == AE_IFLNK) {
+      if (!input.splitRar() && format == ARCHIVE_FORMAT_RAR && archive_entry_filetype(entry) == AE_IFLNK) {
         verifyRar4Stored(input, headerOffset, work);
       }
       return true;
     }
     void skip() {
       if (!sevenzip) {
+        if (input.splitRar()) {
+          // libarchive's archive_read_data_skip() does not switch volumes when skipping a spanning RAR member.
+          for (;;) {
+            work.check();
+            const void* data = nullptr;
+            std::size_t size = 0;
+            la_int64_t offset = 0;
+            const auto status = archive_read_data_block(value.get(), &data, &size, &offset);
+            if (status == ARCHIVE_EOF) {
+              break;
+            }
+            requireArchive(status, value.get(), work, true);
+          }
+          return;
+        }
         requireArchive(archive_read_data_skip(value.get()), value.get(), work, true);
       }
     }
@@ -453,7 +572,8 @@ namespace {
     return current;
   }
   void extractData(Reader& reader, int output, std::uint64_t& total, std::optional<std::uint64_t> expected) {
-    if ((archive_format(reader.value.get()) & ARCHIVE_FORMAT_BASE_MASK) == ARCHIVE_FORMAT_RAR) {
+    if (!reader.input.splitRar()
+        && (archive_format(reader.value.get()) & ARCHIVE_FORMAT_BASE_MASK) == ARCHIVE_FORMAT_RAR) {
       verifyRar4Stored(reader.input, reader.headerOffset, reader.work);
     }
     std::uint64_t end = 0;

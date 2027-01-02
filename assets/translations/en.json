@@ -477,6 +477,7 @@
       "header-invalid": "RAR archive has an invalid or truncated header.",
       "member-checksum-invalid": "RAR member checksum is invalid.",
       "member-metadata-limit": "RAR member headers exceed the metadata limit.",
+      "multipart-encrypted-unsupported": "Encrypted multipart RAR archives are not supported yet.",
       "multipart-unsupported": "Multipart RAR archives are not supported yet.",
       "too-many-trailers": "RAR has too many trailing headers.",
       "trailer-metadata-limit": "RAR trailing headers exceed the metadata limit."
@@ -513,6 +514,17 @@
       "output-read-failed": "Could not read the 7-Zip output",
       "path-not-absolute": "The 7-Zip command path must be absolute.",
       "read-failed": "The 7-Zip command could not read this archive."
+    },
+    "split-rar": {
+      "duplicate-part": "Duplicate multipart RAR part {part}.",
+      "enumerate-failed": "Could not enumerate multipart RAR parts",
+      "first-missing": "Multipart RAR part 1 is missing.",
+      "inspect-failed": "Could not inspect multipart RAR parts",
+      "not-distinct": "Multipart RAR parts must be distinct regular files.",
+      "open-first": "Open the first multipart RAR part (.part1.rar).",
+      "part-missing": "Multipart RAR part {part} is missing.",
+      "second-missing": "Multipart RAR part 2 is missing. Keep all parts in the same folder.",
+      "set-changed": "The multipart RAR part set changed. Reload the archive contents."
     },
     "split-zip": {
       "enumerate-failed": "Could not enumerate split ZIP parts",

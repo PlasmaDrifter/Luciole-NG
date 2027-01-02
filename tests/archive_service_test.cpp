@@ -1506,6 +1506,67 @@ namespace {
     cancel.cancel();
     rejects([&] { (void)input.read(buffer); });
   }
+  void testSplitRarInput(const Fixture& fixture) {
+    const auto dir = fixture.root / "rar-parts";
+    fs::create_directories(dir);
+    std::vector<fs::path> parts;
+    for (unsigned i = 1; i <= 10; ++i) {
+      const auto path = dir / ("bundle.part" + std::to_string(i) + ".rar");
+      write(path, "part-" + std::to_string(i) + "-data");
+      parts.push_back(path);
+    }
+    luciole::archive_work::Progress progress;
+    luciole::CancelToken cancel;
+    auto work = luciole::archive_work::workFor({}, cancel, progress);
+    luciole::archive_work::Input input(location(parts.front()), work);
+    TEST_CHECK(input.splitRar() && !input.split() && input.partCount() == 10);
+    const auto paths = input.sourcePaths();
+    TEST_CHECK(paths.size() == 10 && paths[0].filename() == "bundle.part1.rar");
+    TEST_CHECK(paths[1].filename() == "bundle.part2.rar" && paths[9].filename() == "bundle.part10.rar");
+    std::array<char, 64> buf{};
+    const auto n = input.readPart(9, buf);
+    TEST_CHECK(std::string_view(buf.data(), n) == "part-10-data");
+    TEST_CHECK(input.seekPart(9, 5, SEEK_SET) == 5);
+    const auto n2 = input.readPart(9, buf);
+    TEST_CHECK(std::string_view(buf.data(), n2) == "10-data");
+    input.unchanged();
+    // Opening part 2 is rejected.
+    rejects([&] { (void)luciole::archive_work::Input(location(parts[1]), work); });
+    // Duplicate numeric index (part1.rar + part01.rar) is rejected.
+    const auto dup = dir / "bundle.part01.rar";
+    write(dup, "dup");
+    rejects([&] { (void)luciole::archive_work::Input(location(parts.front()), work); });
+    fs::remove(dup);
+    // Gap in numbering is rejected.
+    fs::remove(parts[1]);
+    rejects([&] { input.unchanged(); });
+    rejects([&] { (void)luciole::archive_work::Input(location(parts.front()), work); });
+    // Lone part 1 without part 2 is rejected.
+    for (std::size_t i = 2; i < parts.size(); ++i) {
+      fs::remove(parts[i]);
+    }
+    rejects([&] { (void)luciole::archive_work::Input(location(parts.front()), work); });
+    // Hardlinked non-distinct parts are rejected.
+    const auto linked = dir / "bundle.part2.rar";
+    fs::create_hard_link(parts.front(), linked);
+    rejects([&] { (void)luciole::archive_work::Input(location(parts.front()), work); });
+  }
+  void testSplitRarFakeRejected(const Fixture& fixture, Pump& pump) {
+    const auto dir = fixture.root / "rar-fake-parts";
+    fs::create_directories(dir);
+    const auto p1 = dir / "fake.part1.rar";
+    const auto p2 = dir / "fake.part2.rar";
+    write(p1, "not really a rar archive");
+    write(p2, "second volume payload");
+    luciole::ArchiveService service;
+    TEST_CHECK(service.inspect(location(p1)));
+    wait(service, pump);
+    TEST_CHECK(service.error() && service.error()->kind == luciole::FileErrorKind::InvalidArgument);
+    TEST_CHECK(service.extract(location(p1), location(fixture.root / "rar-fake-out")));
+    wait(service, pump);
+    TEST_CHECK(service.error() && !fs::exists(fixture.root / "rar-fake-out"));
+    TEST_CHECK(fs::is_empty(fixture.root / "tmp"));
+  }
   void testSplitZip(const Fixture& fixture, Pump& pump) {
     const auto plain = fixture.root / "split-source.txt";
     write(plain, "payload spanning split ZIP parts");
@@ -3610,6 +3671,8 @@ int main(int argc, char** argv) {
     testEncryptedBoundaries(fixture, pump);
     testEncryptedCorruption(fixture, pump);
     testSplitInput(fixture);
+    testSplitRarInput(fixture);
+    testSplitRarFakeRejected(fixture, pump);
     testSplitZip(fixture, pump);
     testSplitFailures(fixture, pump);
     testSplitPasswordAndChanges(fixture, pump);

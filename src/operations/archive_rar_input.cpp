@@ -35,7 +35,7 @@ namespace {
     invalid();
   }
   // Returns true for an encryption header (headers encrypted with a password).
-  bool validateRar5(std::span<const unsigned char> bytes) {
+  bool validateRar5(std::span<const unsigned char> bytes, bool allowMultipart) {
     std::size_t position = 12; // Signature and header CRC32; libarchive verifies CRCs.
     const auto size = varint(bytes, position);
     if (!size || size > 2U * 1024U * 1024U) {
@@ -57,7 +57,7 @@ namespace {
     if (position > end || extra > end - position || data) {
       invalid();
     }
-    if (archiveFlags & 3U) {
+    if ((archiveFlags & 3U) && !allowMultipart) {
       multipart();
     }
     return false;
@@ -83,13 +83,13 @@ luciole::archive_work::RarInput luciole::archive_work::validateRarInput(Input& i
       invalid();
     }
     const auto flags = little16(bytes, 10);
-    if (flags & 1U) {
+    if ((flags & 1U) && !input.splitRar()) {
       multipart();
     }
     return (flags & 0x80U) ? RarInput::Rar4Encrypted : RarInput::Rar4;
   }
   if (prefix[6] == 1 && count >= 8 && prefix[7] == 0) {
-    return validateRar5(bytes) ? RarInput::Rar5Encrypted : RarInput::Rar5;
+    return validateRar5(bytes, input.splitRar()) ? RarInput::Rar5Encrypted : RarInput::Rar5;
   }
   invalid();
 }

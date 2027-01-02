@@ -22,7 +22,7 @@ namespace {
 } // namespace
 
 bool luciole::archive_work::XzInput::recognizes(Input& input) {
-  if (input.split()) {
+  if (input.split() || input.splitRar()) {
     return false;
   }
   std::array<char, 6> signature{};

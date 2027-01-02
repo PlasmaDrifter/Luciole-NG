@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <archive.h>
+#include <charconv>
 #include <filesystem>
 #include <format>
 #include <lzma.h>
@@ -93,12 +94,55 @@ std::optional<std::string> luciole::compressedFileName(const Location& location)
   return std::nullopt;
 }
 
+std::optional<luciole::SplitRarPart> luciole::parseSplitRarSuffix(std::string_view suffix) {
+  // Minimum: ".part1.rar" (10 bytes).
+  if (suffix.size() < 10) {
+    return std::nullopt;
+  }
+  const luciole::GString lower(g_ascii_strdown(suffix.data(), static_cast<gssize>(suffix.size())));
+  const std::string_view text(lower.get(), suffix.size());
+  if (!text.starts_with(".part") || !text.ends_with(".rar")) {
+    return std::nullopt;
+  }
+  const auto indexText = text.substr(5, text.size() - 9);
+  if (indexText.empty() || indexText.size() > 6 || !digits(indexText)) {
+    return std::nullopt;
+  }
+  unsigned index = 0;
+  const auto [end, ec] = std::from_chars(indexText.data(), indexText.data() + indexText.size(), index);
+  if (ec != std::errc{} || end != indexText.data() + indexText.size() || index == 0) {
+    return std::nullopt;
+  }
+  return SplitRarPart{.index = index, .width = indexText.size(), .suffixLength = suffix.size()};
+}
+
+std::optional<luciole::SplitRarPart> luciole::splitRarPart(const Location& location) {
+  const auto name = location.basename();
+  if (!name || name->size() < 11) {
+    return std::nullopt;
+  }
+  const luciole::GString lower(g_ascii_strdown(name->c_str(), -1));
+  const std::string_view text(lower.get());
+  if (!text.ends_with(".rar")) {
+    return std::nullopt;
+  }
+  const auto stem = text.substr(0, text.size() - 4);
+  const auto partPos = stem.rfind(".part");
+  if (partPos == std::string_view::npos || partPos == 0) {
+    return std::nullopt;
+  }
+  return parseSplitRarSuffix(std::string_view(*name).substr(partPos));
+}
+
 bool luciole::isSupportedArchive(const Location& location, std::string_view mime) {
   if (!location.nativePath()) {
     return false;
   }
   if (const auto part = splitZipPart(location)) {
     return *part == 1;
+  }
+  if (const auto part = splitRarPart(location)) {
+    return part->index == 1;
   }
   const auto name = location.basename();
   if (!name) {
@@ -169,15 +213,21 @@ std::string luciole::archiveFolderName(const Location& location) {
   const luciole::GString lower(g_ascii_strdown(name.c_str(), -1));
   const std::string_view text(lower.get());
   bool stripped = false;
-  for (const auto suffix :
-       {std::string_view(".zip.001"), std::string_view(".tar.bz2"), std::string_view(".tar.zst"),
-        std::string_view(".tar.gz"), std::string_view(".tar.xz"), std::string_view(".txz"), std::string_view(".tbz2"),
-        std::string_view(".tzst"), std::string_view(".tbz"), std::string_view(".tgz"), std::string_view(".zip"),
-        std::string_view(".tar"), std::string_view(".7z"), std::string_view(".rar")}) {
-    if (text.ends_with(suffix) && name.size() >= suffix.size()) {
-      name.resize(name.size() - suffix.size());
-      stripped = true;
-      break;
+  if (const auto part = splitRarPart(location); part && name.size() > part->suffixLength) {
+    name.resize(name.size() - part->suffixLength);
+    stripped = true;
+  }
+  if (!stripped) {
+    for (const auto suffix :
+         {std::string_view(".zip.001"), std::string_view(".tar.bz2"), std::string_view(".tar.zst"),
+          std::string_view(".tar.gz"), std::string_view(".tar.xz"), std::string_view(".txz"), std::string_view(".tbz2"),
+          std::string_view(".tzst"), std::string_view(".tbz"), std::string_view(".tgz"), std::string_view(".zip"),
+          std::string_view(".tar"), std::string_view(".7z"), std::string_view(".rar")}) {
+      if (text.ends_with(suffix) && name.size() >= suffix.size()) {
+        name.resize(name.size() - suffix.size());
+        stripped = true;
+        break;
+      }
     }
   }
   if (!stripped) {

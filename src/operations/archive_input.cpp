@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <format>
 #include <limits>
+#include <map>
 #include <set>
 #include <unistd.h>
 
@@ -72,6 +73,65 @@ std::vector<std::string> luciole::archive_work::Input::discover() const {
   return names;
 }
 
+std::vector<std::string> luciole::archive_work::Input::discoverRar() const {
+  const int fd = ::openat(m_parent.get(), ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (fd < 0) {
+    systemError(i18n::tr("archive.split-rar.inspect-failed"));
+  }
+  const std::unique_ptr<DIR, CloseDirectory> stream(::fdopendir(fd));
+  if (!stream) {
+    const int code = errno;
+    ::close(fd);
+    errno = code;
+    systemError(i18n::tr("archive.split-rar.inspect-failed"));
+  }
+  std::map<unsigned, std::string> found;
+  for (;;) {
+    m_work.check();
+    errno = 0;
+    const auto* entry = ::readdir(stream.get());
+    if (!entry) {
+      if (errno) {
+        systemError(i18n::tr("archive.split-rar.enumerate-failed"));
+      }
+      break;
+    }
+    const std::string_view name(entry->d_name);
+    if (!name.starts_with(m_rarPrefix)) {
+      continue;
+    }
+    const auto part = parseSplitRarSuffix(name.substr(m_rarPrefix.size()));
+    if (!part) {
+      continue;
+    }
+    if (!found.emplace(part->index, std::string(name)).second) {
+      throwFileError(
+          FileErrorKind::InvalidArgument,
+          i18n::tr("archive.split-rar.duplicate-part", "part", std::format("{:0{}}", part->index, m_rarWidth))
+      );
+    }
+  }
+  if (!found.contains(1)) {
+    throwFileError(FileErrorKind::Missing, i18n::tr("archive.split-rar.first-missing"));
+  }
+  if (found.size() < 2) {
+    throwFileError(FileErrorKind::Missing, i18n::tr("archive.split-rar.second-missing"));
+  }
+  std::vector<std::string> names;
+  names.reserve(found.size());
+  for (unsigned index = 1; index <= found.rbegin()->first; ++index) {
+    const auto it = found.find(index);
+    if (it == found.end()) {
+      throwFileError(
+          FileErrorKind::Missing,
+          i18n::tr("archive.split-rar.part-missing", "part", std::format("{:0{}}", index, m_rarWidth))
+      );
+    }
+    names.push_back(it->second);
+  }
+  return names;
+}
+
 luciole::archive_work::Input::Input(const Location& source, Work& work)
     : m_work(work), m_parentPath(std::filesystem::path(native(source)).parent_path().native()),
       m_parent(opened(::open(m_parentPath.c_str(), O_PATH | O_DIRECTORY | O_CLOEXEC))),
@@ -85,6 +145,14 @@ luciole::archive_work::Input::Input(const Location& source, Work& work)
     }
     m_prefix = name.substr(0, name.size() - 3);
     names = discover();
+  } else if (const auto rarPart = splitRarPart(source)) {
+    if (rarPart->index != 1) {
+      throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.split-rar.open-first"));
+    }
+    m_rarPrefix = name.substr(0, name.size() - rarPart->suffixLength);
+    m_rarWidth = rarPart->width;
+    m_splitRar = true;
+    names = discoverRar();
   }
   std::set<std::pair<dev_t, ino_t>> identities;
   for (const auto& part : names) {
@@ -97,16 +165,19 @@ luciole::archive_work::Input::Input(const Location& source, Work& work)
       throwFileError(FileErrorKind::Unsupported, i18n::tr("archive.input.size-invalid"));
     }
     if (!identities.emplace(info.st_dev, info.st_ino).second) {
-      throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.split-zip.not-distinct"));
+      throwFileError(
+          FileErrorKind::InvalidArgument,
+          m_splitRar ? i18n::tr("archive.split-rar.not-distinct") : i18n::tr("archive.split-zip.not-distinct")
+      );
     }
     const auto size = static_cast<std::uint64_t>(info.st_size);
-    m_parts.push_back({part, stamp(info), std::move(fd), m_size, size});
+    m_parts.push_back({part, stamp(info), std::move(fd), m_size, size, 0});
     m_size += size;
     if (m_size > static_cast<std::uint64_t>(INT64_MAX)) {
       throwFileError(FileErrorKind::Unsupported, i18n::tr("archive.input.seekable-size-limit"));
     }
   }
-  if (!split()) {
+  if (!split() && !m_splitRar) {
     m_fingerprint = m_parts.front().original;
   } else {
     for (const auto& part : m_parts) {
@@ -116,7 +187,70 @@ luciole::archive_work::Input::Input(const Location& source, Work& work)
   unchanged();
 }
 
+std::size_t luciole::archive_work::Input::readPart(std::size_t index, std::span<char> buffer) {
+  if (index >= m_parts.size()) {
+    throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.input.part-read-failed"));
+  }
+  auto& part = m_parts[index];
+  std::size_t count = 0;
+  while (count < buffer.size() && part.position < part.size) {
+    m_work.check();
+    const auto size = std::min<std::uint64_t>(buffer.size() - count, part.size - part.position);
+    const auto budget = m_work.limits.maxArchiveBytes > std::numeric_limits<std::uint64_t>::max() / 4
+        ? std::numeric_limits<std::uint64_t>::max()
+        : m_work.limits.maxArchiveBytes * 4;
+    if (m_readBytes > budget || size > budget - m_readBytes) {
+      throwFileError(FileErrorKind::Unsupported, i18n::tr("archive.input.work-limit"));
+    }
+    const auto received = ::pread(part.fd.get(), buffer.data() + count, size, static_cast<off_t>(part.position));
+    if (received < 0 && errno == EINTR) {
+      continue;
+    }
+    if (received < 0) {
+      systemError(i18n::tr("archive.input.part-read-failed"));
+    }
+    if (!received) {
+      throwFileError(FileErrorKind::Changed, i18n::tr("archive.input.part-truncated"));
+    }
+    const auto bytes = static_cast<std::uint64_t>(received);
+    count += bytes;
+    part.position += bytes;
+    m_readBytes += bytes;
+  }
+  return count;
+}
+
+std::int64_t luciole::archive_work::Input::seekPart(std::size_t index, std::int64_t offset, int whence) {
+  m_work.check();
+  if (index >= m_parts.size()) {
+    throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.input.seek-origin-invalid"));
+  }
+  auto& part = m_parts[index];
+  const auto base = whence == SEEK_SET ? 0U : whence == SEEK_CUR ? part.position : part.size;
+  if (whence != SEEK_SET && whence != SEEK_CUR && whence != SEEK_END) {
+    throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.input.seek-origin-invalid"));
+  }
+  std::uint64_t next;
+  if (offset < 0) {
+    const auto distance = static_cast<std::uint64_t>(-(offset + 1)) + 1;
+    if (distance > base) {
+      throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.input.seek-before-start"));
+    }
+    next = base - distance;
+  } else {
+    if (base > static_cast<std::uint64_t>(INT64_MAX) || static_cast<std::uint64_t>(offset) > INT64_MAX - base) {
+      throwFileError(FileErrorKind::InvalidArgument, i18n::tr("archive.input.seek-past-end"));
+    }
+    next = base + static_cast<std::uint64_t>(offset);
+  }
+  part.position = next;
+  return static_cast<std::int64_t>(next);
+}
+
 std::size_t luciole::archive_work::Input::read(std::span<char> buffer) {
+  if (m_splitRar) {
+    return readPart(0, buffer);
+  }
   std::size_t count = 0;
   while (count < buffer.size() && m_position < m_size) {
     m_work.check();
@@ -149,6 +283,9 @@ std::size_t luciole::archive_work::Input::read(std::span<char> buffer) {
 }
 
 std::int64_t luciole::archive_work::Input::seek(std::int64_t offset, int whence) {
+  if (m_splitRar) {
+    return seekPart(0, offset, whence);
+  }
   m_work.check();
   const auto base = whence == SEEK_SET ? 0U : whence == SEEK_CUR ? m_position : m_size;
   if (whence != SEEK_SET && whence != SEEK_CUR && whence != SEEK_END) {
@@ -191,11 +328,16 @@ void luciole::archive_work::Input::unchanged() const {
     if (names.size() != m_parts.size() || !std::ranges::equal(names, m_parts, {}, {}, &Part::name)) {
       throwFileError(FileErrorKind::Changed, i18n::tr("archive.split-zip.set-changed"));
     }
+  } else if (m_splitRar) {
+    const auto names = discoverRar();
+    if (names.size() != m_parts.size() || !std::ranges::equal(names, m_parts, {}, {}, &Part::name)) {
+      throwFileError(FileErrorKind::Changed, i18n::tr("archive.split-rar.set-changed"));
+    }
   }
 }
 
 luciole::Fd luciole::archive_work::Input::duplicateSingle() const {
-  if (split() || m_parts.size() != 1) {
+  if (split() || m_splitRar || m_parts.size() != 1) {
     throwFileError(FileErrorKind::Unsupported, i18n::tr("archive.input.ordinary-file-required"));
   }
   return opened(::fcntl(m_parts.front().fd.get(), F_DUPFD_CLOEXEC, 4));

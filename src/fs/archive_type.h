@@ -16,6 +16,15 @@ namespace luciole {
   bool archiveCompressionAvailable(ArchiveCompression compression);
   // A byte-split ZIP part named <name>.zip.NNN; only part 001 opens the set.
   std::optional<unsigned> splitZipPart(const Location& location);
+  // A multi-volume RAR part named <name>.partN.rar (or .part0N.rar); only part 1 opens the set.
+  struct SplitRarPart {
+    unsigned index = 0;
+    std::size_t width = 0;
+    std::size_t suffixLength = 0;
+  };
+  std::optional<SplitRarPart> splitRarPart(const Location& location);
+  // Parses a ".part<digits>.rar" suffix (case-insensitive on ".part" and ".rar").
+  std::optional<SplitRarPart> parseSplitRarSuffix(std::string_view suffix);
   // mime is the provider's content type; empty when unknown.
   bool isSupportedArchive(const Location& location, std::string_view mime);
   // Blocking check for a native launch target. Only regular files can be browsed as archives.

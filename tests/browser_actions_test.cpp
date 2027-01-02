@@ -1040,7 +1040,12 @@ namespace {
     TEST_CHECK(luciole::archiveFolderName(luciole::Location::fromPath("/tmp/supported.RAR")) == "supported");
     for (const auto* const mime : {"application/vnd.rar", "application/x-rar", "application/x-rar-compressed"}) {
       TEST_CHECK(luciole::isSupportedArchive(luciole::Location::fromPath("/tmp/opaque-rar"), mime));
-      for (const auto* const name : {"set.part1.rar", "set.part002.RAR", "set.rar.001", "set.r00", "set.s01"}) {
+      for (const auto* const name : {"set.part1.rar", "set.part01.rar", "set.part001.RAR"}) {
+        const auto part = luciole::Location::fromPath(std::string("/tmp/") + name);
+        TEST_CHECK(luciole::isSupportedArchive(part, mime));
+        TEST_CHECK(luciole::archiveFolderName(part) == "set");
+      }
+      for (const auto* const name : {"set.part0.rar", "set.part002.RAR", "set.rar.001", "set.r00", "set.s01"}) {
         TEST_CHECK(!luciole::isSupportedArchive(luciole::Location::fromPath(std::string("/tmp/") + name), mime));
       }
     }
@@ -1053,6 +1058,16 @@ namespace {
     for (const auto action : {A::BrowseArchive, A::ExtractHere, A::ExtractTo}) {
       TEST_CHECK(R::state(action, rarContext, R::capture(rarContext)).enabled);
     }
+    luciole::DirectoryModel splitRarModel;
+    auto splitRarData = snapshot();
+    test::editEntries(splitRarData, [&](auto& entries) { entries.push_back(entry(8, "game.part1.rar")); });
+    splitRarModel.applySnapshot(splitRarData);
+    splitRarModel.select(8);
+    luciole::ActionContext splitRarContext{.model = splitRarModel, .context = 1, .query = {}, .pinned = {}};
+    for (const auto action : {A::BrowseArchive, A::ExtractHere, A::ExtractTo}) {
+      TEST_CHECK(R::state(action, splitRarContext, R::capture(splitRarContext)).enabled);
+    }
+    TEST_CHECK(!luciole::isSupportedArchive(luciole::Location::fromUri("sftp://example.invalid/game.part1.rar"), {}));
     TEST_CHECK(!luciole::isSupportedArchive(luciole::Location::fromUri("sftp://example.invalid/package.rar"), {}));
     for (const auto compression :
          {luciole::ArchiveCompression::Bzip2, luciole::ArchiveCompression::Zstd, luciole::ArchiveCompression::Xz}) {

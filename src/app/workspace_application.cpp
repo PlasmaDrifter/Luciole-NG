@@ -568,18 +568,24 @@ bool WorkspaceApplication::running() {
   for (auto id : retired) {
     m_pages.erase(id);
   }
-  if (live) {
-    std::vector<luciole::WindowId> retiredHosts;
-    for (const auto& [id, host] : m_hosts) {
-      if (host->closed && !host->surface.modalReplyPending() && std::ranges::none_of(m_pages, [&](const auto& item) {
-            return item.second->boundSurface() == &host->surface;
-          })) {
-        retiredHosts.push_back(id);
-      }
+  // Tear down closed windows even when no live window remains, so the blank surface disappears immediately
+  // while cancelled background jobs finish cleaning up.
+  std::vector<luciole::WindowId> retiredHosts;
+  for (const auto& [id, host] : m_hosts) {
+    if (host->closed && !host->surface.modalReplyPending() && std::ranges::none_of(m_pages, [&](const auto& item) {
+          return item.second->boundSurface() == &host->surface;
+        })) {
+      retiredHosts.push_back(id);
     }
-    for (auto id : retiredHosts) {
-      m_hosts.erase(id);
+  }
+  for (auto id : retiredHosts) {
+    auto& host = *m_hosts.at(id);
+    host.surface.setSceneRoot(nullptr);
+    host.root.reset();
+    if (m_focused == id) {
+      m_focused = 0;
     }
+    m_hosts.erase(id);
   }
   return live || busy;
 }
